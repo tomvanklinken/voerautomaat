@@ -191,14 +191,41 @@ AO3401A 855 491, B2B-XH-A 423 067, B3B-XH-A (C144394) 67 568.
 | # | Was | Wordt | Waarom |
 |---|---|---|---|
 | 1 | nSLEEP op GPIO20 met pull-down | geen nSLEEP; driver-VCC uit GPIO14 (`SW3V3`) met 100 kΩ pull-down | DRV8213 heeft geen nSLEEP; VCC uit = driver gegarandeerd uit |
-| 2 | IN1/IN2 op GPIO18/19 | GPIO4/5 | GPIO18–23 hebben een pull-up tijdens reset |
+| 2 | IN1/IN2 op GPIO18/19 | GPIO4/7 | GPIO18–23 hebben een pull-up tijdens reset; GPIO5 is nodig als ADC voor de sensor |
 | 3 | Geschakelde pull-up op GPIO10 | GPIO14 | GPIO10 niet uitgevoerd op de module |
 | 4 | nSTALL/nFAULT op GPIO21 | nFAULT op GPIO20, nSTALL naar GND | stall in firmware; nSTALL apart zou een permanente pull-up vragen |
 | 5 | Status-LED op GPIO14 | GPIO8, actief laag + 10 kΩ pull-up | GPIO8 heeft een pull-up nodig voor download-mode |
-| 6 | AUX op GPIO4/5 | GPIO18/19 | 4/5 nodig voor IN1/IN2 |
+| 6 | AUX1/AUX2 op GPIO4/5 | alleen AUX1 op GPIO18; GPIO19 = sensorbias, GPIO21 = DRIVE, GPIO17 = sensorflanken | universele rotatiesensoringang |
 | 7 | HT7833 + 2 Schottky's | P-FET-ompoolbeveiliging + P-FET-vermogenspad (gate aan VBUS) + TPS7A2533; USB via S1M | eis 3 cellen; HT7833-cijfers waren ook fout |
 | 8 | Deler ≤ 1 µA permanent | laagohmige deler (100 k/47 k) achter een P-FET-schakelaar | snelle meting voor de batterijbewaking tijdens het motorlopen, 0 µA in slaap |
 | 9 | IPROPI 0–2 V | 0–1,1 V, VREF 1,18 V | VREF ≤ VM − 1,25 V bij 3 lege cellen |
 | 10 | 100 + 22 µF op 3V3 | 47 + 22 µF | TPS7A25 COUT ≤ 100 µF |
 | 11 | Kristal-caps "volgens HDG" | 18 pF C0G | CL 12,5 pF van C182057 |
 | 12 | 2-polige ingangen | XH-3 met serie-R en ESD-diode | wens eigenaar, verwisselbestendig |
+| 13 | Microswitch-ingang | universele sensoringang DRIVE / SIGNAL / COM met Schmitt-trigger | vis heeft een IR-spleetsensor |
+| 14 | USB-C SHOU HAN C2765186 | HRO TYPE-C-31-M-12 (C165948, 391 044 op voorraad) | KiCad heeft daar een geverifieerde footprint voor |
+
+## 9. Rotatiesensor en connectoren (na M0 toegevoegd)
+
+| Onderdeel | Gegeven | Bron |
+|---|---|---|
+| ESP32-C6 GPIO-stroom | IOH 40 mA (VOH ≥ 2,64 V, drive 3), IOL 28 mA | chip p.65, DC-karakteristiek |
+| SN74LVC1G17 (C7394021, UMW) | VT+ 1,48–1,92 V, VT− 0,89–1,2 V, hysterese 0,51–0,83 V bij VCC 3 V; ingang tot 6,5 V abs. max, ook zonder VCC (Ioff ≤ ±10 µA); ICC ≤ 10 µA; DBV: 1 NC, 2 A, 3 GND, 4 Y, 5 VCC | TI SCES351Y p.3, 4, 6 |
+| JST XH header B2B/B3B-XH-A | 2,5 mm, 3 A (AWG 22), draad AWG 30–22 | JST XH (LCSC C158012) |
+| Behuizing XHP-2 / XHP-3 | LCSC C144401 / C144402 | JST XH |
+| Contact SXH-001T-P0.6 | AWG 28–22 (0,08–0,33 mm²), isolatie Ø 0,9–1,9 mm; LCSC C140573 | JST XH |
+| Contact SXH-002T-P0.6 | AWG 30–26 (0,05–0,13 mm²), isolatie Ø 0,9–1,3 mm; LCSC C495681 | JST XH |
+
+DRIVE-weerstand: IR-LED VF ≈ 1,2–1,5 V (aanname, niet gemeten): (3,3 − ~0,3 − 1,3) V / 180 Ω ≈
+9 mA, ruim onder IOH/IOL. Met JP1 gesloten levert DRIVE direct de GPIO-spanning (hall-sensor ≤ ~10 mA).
+
+## 10. Gereedschap
+
+- **easyeda2kicad werkte niet**: de EasyEDA-API (`easyeda.com/api/products/<LCSC>/components`)
+  antwoordt met HTTP 403 (CloudFront). Er is niet geprobeerd dat te omzeilen. Symbolen en
+  footprints komen daarom uit de KiCad 10-standaardbibliotheken (footprints gekozen op de
+  TI-pakkettekeningen: DRV8213 RTE0016C met pad 1,68 × 1,68 mm, TPS7A25 DRV0006A met pad 1 × 1,6 mm),
+  plus twee eigen symbolen (DRV8213RTE, TPS7A2533DRV) die het script genereert. **Vóór de layout (M3)
+  moeten de footprints naast de LCSC-footprints gelegd worden**, of easyeda2kicad opnieuw proberen.
+- De host-tests draaien met Apple clang 21; de Command Line Tools op deze Mac hebben een onvolledige
+  `usr/include/c++/v1`. `firmware/tests/run_tests.sh` gebruikt dan de libc++-headers uit de SDK.

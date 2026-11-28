@@ -24,8 +24,11 @@ voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ la
 | CESD7V0D5 op knop-signaal (3,3 V) | 3V3 | ~0 | 0,03 | IR ≤ 30 nA @ 7 V |
 | overige CESD7V0D5 (op 0 V) | — | 0 | 0 | |
 | Knop: 1 MΩ pull-up | 3V3 | 0 | 0 | knop open (ingedrukt: 3 µA) |
-| Microswitch: 10 kΩ naar sensorvoeding, 1 MΩ naar GND | — | 0 | 0 | sensorvoeding uit, ook als de switch gesloten is |
-| BAT54 sensorvoeding | — | 0 | 0 | 0 V over de diode |
+| BAT54 knopvoeding | — | 0 | 0 | 0 V over de diode |
+| Rotatiesensor DRIVE (GPIO21) | — | 0 | 0 | zwevend in slaap, in elke JP1/JP2-stand |
+| Rotatiesensor bias 47 kΩ (GPIO19) | — | 0 | 0 | zwevend in slaap |
+| COM via JP2 | — | 0 | 0 | GND of `SW3V3` (= 0 V in slaap), nooit de permanente 3V3 |
+| SN74LVC1G17 | `SW3V3` = 0 V | 0 | 0 | ongevoed; ingang op ~0 V, Ioff alleen bij spanning op de pin |
 | IN1/IN2 100 kΩ pull-down | — | 0 | 0 | pinnen laag |
 | GAINSEL, nFAULT, IMODE, VREF-deler | `SW3V3` | 0 | 0 | uitgeschakeld |
 | Status-LED + 10 kΩ pull-up GPIO8 | 3V3 | 0 | 0 | pin zweeft hoog, LED uit |

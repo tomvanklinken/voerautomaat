@@ -15,7 +15,7 @@ hieronder verwerkt.
 | E1 | ESPHome | ESP32-C6-module, ESP-IDF-framework, eigen `feeder`-component |
 | E2 | 2 jaar op 3 of 4 C-cellen (kat: 3, vis: 4); batterij 2,7–6,6 V; ESP blijft werken (ook wifi) tot 3,2 V onder ~100 mA | Deep sleep, doel ≤ 20 µA totaal aan de batterij; laag-verlies voedingspad, grens 3,17 V worst case (zie §2.3, §4) |
 | E3 | DC-motor aansturen | H-brug, vooruit/achteruit/remmen, PWM |
-| E4 | Rotatie verifiëren | Microswitch-ingang, flanken per portie instelbaar |
+| E4 | Rotatie verifiëren | Universele sensoringang (DRIVE / SIGNAL / COM): microswitch (kat), IR-spleetsensor met 1 spleet per omwenteling (vis) of hall; omwentelingen per portie, stopflank en nalooptijd instelbaar |
 | E5 | Extra voeren | Knop-ingang die het bord uit deep sleep wekt |
 | E6 | Vastloper herkennen | Motorstroom meten via de driver (IPROPI) op een ADC-pin |
 | E7 | Schema en terugmelding via HA | Schema staat lokaal op het bord, HA duwt het als retained MQTT-bericht |
@@ -83,8 +83,15 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 
 - Driver-VCC uit `SW3V3` (GPIO14, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/5, geen
   interne pull bij reset): in deep sleep, tijdens boot, flashen of crash kan de motor niet lopen.
-- Alles wat alleen wakker stroom mag trekken hangt aan `SW3V3`: sensorvoeding (via BAT54), pull-up
-  van de microswitch, VREF-deler, nFAULT-pull-up, IMODE, en de schakelaar van de batterijdeler.
+- Alles wat alleen wakker stroom mag trekken hangt aan `SW3V3` of aan een GPIO die in slaap zweeft:
+  driver-VCC, VREF-deler, nFAULT-pull-up, IMODE, Schmitt-trigger, knopvoeding (via BAT54), de
+  schakelaar van de batterijdeler, en van de rotatiesensor DRIVE (GPIO21) en de 47 kΩ-bias (GPIO19).
+- Rotatiesensor (J3): DRIVE via 180 Ω (IR-LED ~9 mA; JP1 overbrugt de weerstand voor hall-voeding),
+  SIGNAL via 47 kΩ pull-up/pull-down uit GPIO19 en 100 kΩ serieweerstand naar GPIO5 (ADC, voor
+  ruwe niveaus in de meetrun) en een SN74LVC1G17 Schmitt-trigger naar GPIO17 (flanken via interrupt).
+  COM via soldeerjumper JP2: GND (standaard) of `SW3V3` (gemeenschappelijke anode). Reden voor de
+  Schmitt-trigger: een fototransistor geeft trage, niet rail-tot-rail flanken; tellen via ADC zou
+  pollen vragen. De Schmitt-trigger hangt aan `SW3V3`, dus 0 µA in slaap.
 - Knop "extra voeren": normaal open, 1 MΩ pull-up naar 3V3, wekbron (ext1 ANY_LOW op GPIO6).
 - Firmware-grenzen: maximale motor-aantijd per portie, maximaal aantal porties per dag (overvoeren
   van vissen is erger dan een gemiste voeding).
@@ -97,19 +104,21 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 | 2 | ADC motorstroom (IPROPI) | ADC1_CH2, RIPROPI 3,6 kΩ, 10 nF bij de driver |
 | 3 | ADC batterijspanning | ADC1_CH3, 100 k/47 k achter Q4, 10 nF |
 | 4 | Driver IN1 | PWM, 100 kΩ pull-down; MTMS-strap (alleen SDIO, onschuldig) |
-| 5 | Driver IN2 | PWM, 100 kΩ pull-down; MTDI-strap (alleen SDIO, onschuldig) |
+| 5 | Rotatiesensor SIGNAL (analoog) | ADC1_CH5; 100 kΩ serie + 220 pF; ruwe niveaus voor de meetrun |
 | 6 | Knop extra voeren | wekbron (ext1 ANY_LOW), 1 MΩ pull-up, 100 kΩ serie, ESD |
-| 7 | Microswitch | LP-pin, wek-capabel, niet als wekbron; 100 kΩ serie, 1 MΩ pull-down, ESD |
+| 7 | Driver IN2 | PWM, 100 kΩ pull-down; geen interne pull bij reset |
 | 8 | Status-LED (actief laag) | 10 kΩ pull-up: strap moet 1 zijn voor download-mode |
 | 9 | BOOT-knop | 10 kΩ pull-up |
 | EN | RESET-knop | 10 kΩ + 1 µF |
 | 12, 13 | USB D−/D+ | 22 Ω serie, USBLC6-2SC6, USB-C met 2× 5,1 kΩ op CC |
 | 14 | `SW3V3`: geschakelde 3V3 | 100 kΩ pull-down; voedt driver-VCC, sensoren, delers (≤ 10 mA) |
 | 15 | Driver GAINSEL | tri-level: laag / hoog / ingang = Hi-Z |
-| 16, 17 | UART0 op testpads | |
-| 18, 19 | AUX1 / AUX2 op header | 330 Ω serie + ESD; interne pull-up tijdens reset |
+| 16 | UART0 TX (logs) | testpad en header J5 |
+| 17 | Rotatiesensor flanken | uitgang Schmitt-trigger U5, interrupt; RX van UART0 vervalt |
+| 18 | AUX1 op header | 330 Ω serie + ESD; interne pull-up tijdens reset |
+| 19 | Rotatiesensor bias | 47 kΩ naar SIGNAL: hoog = pull-up, laag = pull-down, zwevend = uit |
 | 20 | Driver nFAULT | 10 kΩ pull-up naar `SW3V3` |
-| 21 | vrij, testpad | |
+| 21 | Rotatiesensor DRIVE | 180 Ω (IR-LED), JP1 overbrugt; alleen aan als de motor loopt |
 | 22, 23 | I2C SDA / SCL op header | 4,7 kΩ pull-ups naar 3V3 |
 
 ### 2.6 Connectoren en bord
@@ -120,12 +129,14 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
 |---|---|---|---|---|---|
 | J1 | Batterij | B2B-XH-A (C158012) | BAT+ | GND | |
 | J2 | Motor | B2B-XH-A (C158012) | OUT1 | OUT2 | |
-| J3 | Microswitch | B3B-XH-A (C144394) | sensorvoeding (3,0 V, alleen wakker) | signaal | GND |
-| J4 | Knop extra voeren | B3B-XH-A (C144394) | sensorvoeding (3,0 V, alleen wakker) | signaal | GND |
-| J5 | Uitbreiding | 1×6 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, AUX1, AUX2 |
+| J3 | Rotatiesensor | B3B-XH-A (C144394) | DRIVE | SIGNAL | COM (GND, of `SW3V3` via JP2) |
+| J4 | Knop extra voeren | B3B-XH-A (C144394) | knopvoeding (≈3,0 V, alleen wakker) | knop | GND |
+| J5 | Uitbreiding | 1×6 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, AUX1, TXD0 |
 
-- Een gewone schakelaar gebruikt alleen signaal en GND; op 3 polen past later ook een gevoede
-  sensor (hall, IR). Een 2-polige batterijstekker past daardoor niet zomaar in een ingang.
+- J3 per automaat: kat = microswitch tussen SIGNAL en COM; vis = IR-spleetsensor, groen (TX) =
+  DRIVE, bruin (RX) = SIGNAL, zwart = COM. Of COM bij de vis de kathode/emitter (GND) of de
+  anode/collector is, is **niet gemeten**; JP2 staat standaard op GND.
+- J4 blijft een eenvoudige ingang (zelfde pinout als J3 kost een extra GPIO en onderdelen).
 - **Verkeerd insteken:**
   - Batterij in de motorconnector: de body-diodes van de H-brug voeden VM (Vbat − ~1,4 V) en het bord
     start; niets brandt door (stroom = verbruik van het bord). Stuurt de firmware de brug dan aan in
@@ -133,9 +144,12 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
     getest. **Niet overleefbaar gegarandeerd** als er tegelijk een tweede pakket op J1 zit.
   - Motor in de batterijconnector: er is geen bron, het bord blijft uit; een teruggedraaide motor
     wordt door Q1 tegengehouden. Overleefbaar.
-  - Batterij (≤ 6,6 V) op een ingang: signaal via 100 kΩ (≤ 27 µA in de klemdiode, de LDO kan 100 µA
-    wegtrekken), sensorvoeding via de BAT54 (sper), ESD-diode CESD7V0D5 (VRWM 7 V) geleidt niet.
-    Overleefbaar.
+  - Batterij (≤ 6,6 V) op SIGNAL van J3 of de knop van J4: via 100 kΩ (≤ 27 µA) plus via de 47 kΩ
+    bias (≤ 57 µA) in de klemdiodes; samen < 100 µA, wat de overshoot-pulldown van de LDO wegtrekt.
+    Knopvoeding via BAT54 (sper). ESD-diode CESD7V0D5 (VRWM 7 V) geleidt niet. Overleefbaar volgens
+    analyse.
+  - Batterij op **DRIVE** van J3: via 180 Ω tot ~18 mA in de klemdiode van GPIO21; dat kan de 3V3-rail
+    niet afvoeren. **Niet overleefbaar gegarandeerd.** Bescherming is alleen mechanisch (XH-2 vs XH-3).
   - Uitbreidingsheader: alleen ESD-bescherming en 330 Ω op AUX; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
 - 2 lagen, 1,6 mm, doel ≤ 45 × 55 mm, 4× M3-gat. Antenne aan de bordrand, geen koper eronder.
@@ -208,18 +222,25 @@ Geen geldige klok (batterijen gewisseld) en geen wifi: opnieuw proberen met oplo
 
 ### 3.4 Voersequentie
 
-Per portie: motor aan met zachte aanloop → stroom en microswitch volgen → rem zodra het ingestelde
-aantal flanken gezien is.
+Per portie: sensor aan (DRIVE/bias) → motor aan met zachte aanloop → sensor negeren tijdens
+`sensor_blank_ms` (de trommel verlaat eerst zijn thuispositie) → stroom en flanken volgen → na het
+ingestelde aantal omwentelingen (flanken van de gekozen soort: binnenkomen of verlaten van de
+spleet/schakelaar, `stop_on_leave`) nog `run_on_ms` doordraaien → remmen. Zo parkeert de trommel
+steeds op dezelfde plek.
 
-- Geen flank binnen de time-out: fout `geen_rotatie`.
+- Geen flank binnen de time-out (per omwenteling): fout `geen_rotatie`. Bij een encoder met veel
+  flanken kan daarnaast `edge_stall_ms` als vastloopdetectie dienen; bij 1 puls per omwenteling is
+  de motorstroom het snelle vastloopsignaal.
 - Stroom boven de stall-drempel langer dan ~300 ms: stoppen, kort achteruit, opnieuw (max. N keer),
   daarna fout `vastgelopen`.
-- Per apparaat instelbaar: PWM, flanken per portie, time-out, stall-drempel, wel/niet achteruit,
-  actief niveau van de switch, of een tijdgestuurde portie zonder switch. Standaardwaarden via
+- Per apparaat instelbaar: sensortype (`switch` / `ir_pair` / `hall`), COM-polariteit, flanken per
+  portie, stopflank, nalooptijd, blanking, ontdendertijd, PWM, time-out, stall-drempel, wel/niet
+  achteruit, actief niveau, of een tijdgestuurde portie zonder sensor. Standaardwaarden via
   substitutions, daarna bij te stellen via het retained `config`-topic zonder opnieuw te flashen.
 - **Meetrun (`calibrate`):** de motorgegevens van beide automaten zijn nog onbekend en worden met
   het bord zelf gemeten. De run laat de motor een ingestelde tijd draaien en meldt gemiddelde en
-  piekstroom, aanloopstroom, batterijdip en de tijden van de switch-flanken. Blokkeerstroom: zelfde
+  piekstroom, aanloopstroom, batterijdip, de ruwe SIGNAL-niveaus (min/max in mV), het aantal
+  flanken, de flanksnelheid en de tijden van de flanken. Blokkeerstroom: zelfde
   run met de as met de hand tegengehouden. Uit die waarden volgen stall-drempel en time-out.
 - **Batterijbewaking tijdens het lopen:** VBAT wordt tijdens de sequentie snel bemonsterd. Onder
   `motor_vbat_min` (per cel) gaat de PWM omlaag; lukt dat niet, dan stopt de motor met fout
