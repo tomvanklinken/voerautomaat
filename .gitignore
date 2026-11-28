@@ -1,0 +1,23 @@
+# Secrets
+firmware/secrets.yaml
+
+# ESPHome build output
+firmware/.esphome/
+.esphome/
+
+# Python
+hardware/.venv/
+__pycache__/
+*.pyc
+
+# KiCad backups and caches
+hardware/**/*-backups/
+hardware/**/*.kicad_prl
+hardware/**/fp-info-cache
+hardware/**/_autosave-*
+hardware/**/*.lck
+
+# Host test binaries
+firmware/tests/build/
+
+.DS_Store

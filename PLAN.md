@@ -1,0 +1,351 @@
+# Voerautomaat-controller: plan
+
+Universeel bordje dat de elektronica van een batterijgevoede voerautomaat (kat, vissen) vervangt:
+ESPHome, 3 of 4 C-cellen, DC-motor met stroommeting, microswitch voor rotatiecontrole, knop voor
+extra voeren. Compleet geassembleerd te bestellen bij JLCPCB.
+
+Status: M0 (verificatie), M1 (schema) en M2 (firmware) gedaan, wacht op review (zie §6). Stand
+onderdelen en tooling: 2026-11-28. Correcties uit M0 staan in `docs/datasheet-notes.md` §8 en zijn
+hieronder verwerkt.
+
+## 1. Eisen
+
+| # | Eis | Hoe we het halen |
+|---|-----|------------------|
+| E1 | ESPHome | ESP32-C6-module, ESP-IDF-framework, eigen `feeder`-component |
+| E2 | 2 jaar op 3 of 4 C-cellen (kat: 3, vis: 4); batterij 2,7–6,6 V; ESP blijft werken (ook wifi) tot 3,2 V onder ~100 mA | Deep sleep, doel ≤ 20 µA totaal aan de batterij; laag-verlies voedingspad, grens 3,17 V worst case (zie §2.3, §4) |
+| E3 | DC-motor aansturen | H-brug, vooruit/achteruit/remmen, PWM |
+| E4 | Rotatie verifiëren | Microswitch-ingang, flanken per portie instelbaar |
+| E5 | Extra voeren | Knop-ingang die het bord uit deep sleep wekt |
+| E6 | Vastloper herkennen | Motorstroom meten via de driver (IPROPI) op een ADC-pin |
+| E7 | Schema en terugmelding via HA | Schema staat lokaal op het bord, HA duwt het als retained MQTT-bericht |
+| E8 | Klok ≤ 1 min/dag afwijking | 32,768 kHz-kristal op de ESP, SNTP bij elke dagelijkse sync |
+| E9 | Kat: meerdere voedingen per dag; vis: dagen overslaan | Schema met tijd, porties en dagpatroon (weekdagen of elke N dagen) |
+| E10 | Voeren werkt zonder wifi | Voerbeslissing lokaal; wifi alleen voor sync en terugmelding |
+
+Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C + 2 GPIO).
+
+## 2. Ontwerpkeuzes
+
+### 2.1 Module: ESP32-C6-MINI-1-N4 (LCSC C5736265, 5843 op voorraad)
+
+- Deep sleep 7 µA typ (+ ~1 µA met het 32 kHz-kristal); genoeg vrije pinnen.
+- 32,768 kHz-kristal op GPIO0/1; wekken uit deep sleep kan op GPIO0–7.
+- Native USB (GPIO12/13) voor de eerste flash, daarna OTA.
+- Heeft ook 802.15.4, dus Thread/Zigbee blijft later mogelijk zonder nieuw bord.
+- Let op (M0): GPIO10/11 zijn niet uitgevoerd op de module, en GPIO18–23 hebben een interne
+  pull-up tijdens reset. Motor-kritische signalen zitten daarom niet op 18–23.
+
+### 2.2 Motordriver: DRV8213RTER (gekozen)
+
+- **DRV8213RTER** (C31829946, 251 op voorraad bij de start → beslisregel: ≥ 20, dus deze).
+  VM 0–11 V, logica-voeding VCC 1,65–5,5 V apart, stroomspiegel-uitgang IPROPI, stroomregeling,
+  slaapstroom 10/20 nA (VM) en 6/12 nA (VCC). **Geen nSLEEP-pin**: auto-sleep ~1 ms na
+  IN1 = IN2 = 0.
+- Uitwijk (niet gebruikt): DRV8837DSGR (C39159) + INA180A2 (C192764) met een shunt.
+- DRV8231A valt af: werkt pas vanaf 4,5 V.
+- **VCC van de driver komt uit GPIO14 (`SW3V3`)** met 100 kΩ pull-down: slaapt, boot, flasht of
+  crasht de ESP, dan is VCC 0 en zijn de uitgangen Hi-Z. Daarbovenop 100 kΩ pull-downs op IN1/IN2.
+- **Meetbereik:** GAINSEL (tri-level) op GPIO15, RIPROPI = 3,6 kΩ, VREF = 1,18 V (deler op `SW3V3`).
+  Volle schaal op de ADC (1,1 V): 1,49 A (Low), 291 mA (Hi-Z), 62 mA (High). GAINSEL wijzigt ook de
+  OCP-grens (4 A / 0,8 A / 0,16 A). Stroomregeling altijd aan (IMODE = `SW3V3`): ITRIP 1,60 A /
+  312 mA / 67 mA. Hardware-stalldetectie uit (nSTALL aan GND); vastlopen detecteert de firmware.
+  VREF is laag gekozen omdat VREF ≤ VM − 1,25 V moet blijven bij 3 lege cellen.
+
+### 2.3 Voeding
+
+```
+BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
+                                                ├─ Q4 P-FET (alleen wakker) ─ deler 100k/47k ─ ADC
+                                                └─ Q2 P-FET (gate = VBUS) ─┬─ VSYS ─ TPS7A2533 ─ 3V3
+                                     USB-C VBUS ─ S1M ─────────────────────┘
+```
+
+- **LDO: TPS7A2533DRVR** (C2867820, WSON-6): VIN 2,4–18 V, Iq 2/4,5 µA, dropout 120/180 mV bij
+  150 mA. Een buck levert hier niets op: het verbruik zit in de slaapstroom en de motor.
+- **Q2 vervangt de Schottky aan de batterijkant.** Zonder USB trekt 100 kΩ de gate naar GND en
+  staat Q2 volledig aan (~0,01 V verlies). Met USB staat de gate op 5 V en is Q2 uit; de body-diode
+  laat stroom alleen van de batterij naar VSYS toe, dus **USB laadt de batterijen nooit**.
+- USB voedt via een S1M (silicium, lage lekstroom; een Schottky zou in sper µA's lekken via de
+  gate-pull-down en Q2 half dichtsturen). De motor draait alleen op batterij (VM hangt vóór Q2).
+- **Bereikte grens: de ESP blijft binnen spec (≥ 3,0 V) tot een batterijspanning van 3,17 V worst
+  case / 3,11 V typisch bij 100 mA** (1,06 V/cel op 3 cellen). Zie `docs/power-budget.md` §2.
+- **Motoraanloop op een vermoeide batterij:** zonder de batterij-Schottky is dit niet meer in
+  hardware gegarandeerd. Maatregelen: stroomregeling in de driver, zachte aanloop, snelle
+  batterijbewaking tijdens het lopen (PWM omlaag, anders stoppen met `batterij_zwak`), geen wifi
+  tijdens het lopen, en als vangnet brownout-reset op 2,51 V waarbij de motor gegarandeerd stopt en
+  de RTC-tijd blijft staan. Zie `docs/power-budget.md` §3.
+- Bulk: 100 µF (MLCC, 10 V) op VM bij de driver, 10 µF op VSYS, 47 + 22 µF op 3V3 (TPS7A25:
+  COUT ≤ 100 µF). Geen elco's: die lekken µA's.
+- Werkt ook op 4× NiMH of alleen USB (zonder motor).
+
+### 2.4 Details die de slaapstroom en veiligheid bepalen
+
+- Driver-VCC uit `SW3V3` (GPIO14, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/5, geen
+  interne pull bij reset): in deep sleep, tijdens boot, flashen of crash kan de motor niet lopen.
+- Alles wat alleen wakker stroom mag trekken hangt aan `SW3V3`: sensorvoeding (via BAT54), pull-up
+  van de microswitch, VREF-deler, nFAULT-pull-up, IMODE, en de schakelaar van de batterijdeler.
+- Knop "extra voeren": normaal open, 1 MΩ pull-up naar 3V3, wekbron (ext1 ANY_LOW op GPIO6).
+- Firmware-grenzen: maximale motor-aantijd per portie, maximaal aantal porties per dag (overvoeren
+  van vissen is erger dan een gemiste voeding).
+
+### 2.5 Pinindeling (definitief na M0)
+
+| GPIO | Functie | Opmerking |
+|------|---------|-----------|
+| 0, 1 | 32,768 kHz-kristal | C182057 (CL 12,5 pF), 2× 18 pF C0G |
+| 2 | ADC motorstroom (IPROPI) | ADC1_CH2, RIPROPI 3,6 kΩ, 10 nF bij de driver |
+| 3 | ADC batterijspanning | ADC1_CH3, 100 k/47 k achter Q4, 10 nF |
+| 4 | Driver IN1 | PWM, 100 kΩ pull-down; MTMS-strap (alleen SDIO, onschuldig) |
+| 5 | Driver IN2 | PWM, 100 kΩ pull-down; MTDI-strap (alleen SDIO, onschuldig) |
+| 6 | Knop extra voeren | wekbron (ext1 ANY_LOW), 1 MΩ pull-up, 100 kΩ serie, ESD |
+| 7 | Microswitch | LP-pin, wek-capabel, niet als wekbron; 100 kΩ serie, 1 MΩ pull-down, ESD |
+| 8 | Status-LED (actief laag) | 10 kΩ pull-up: strap moet 1 zijn voor download-mode |
+| 9 | BOOT-knop | 10 kΩ pull-up |
+| EN | RESET-knop | 10 kΩ + 1 µF |
+| 12, 13 | USB D−/D+ | 22 Ω serie, USBLC6-2SC6, USB-C met 2× 5,1 kΩ op CC |
+| 14 | `SW3V3`: geschakelde 3V3 | 100 kΩ pull-down; voedt driver-VCC, sensoren, delers (≤ 10 mA) |
+| 15 | Driver GAINSEL | tri-level: laag / hoog / ingang = Hi-Z |
+| 16, 17 | UART0 op testpads | |
+| 18, 19 | AUX1 / AUX2 op header | 330 Ω serie + ESD; interne pull-up tijdens reset |
+| 20 | Driver nFAULT | 10 kΩ pull-up naar `SW3V3` |
+| 21 | vrij, testpad | |
+| 22, 23 | I2C SDA / SCL op header | 4,7 kΩ pull-ups naar 3V3 |
+
+### 2.6 Connectoren en bord
+
+Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord plug-and-play is.
+
+| Ref | Functie | Type | Pin 1 | Pin 2 | Pin 3 |
+|---|---|---|---|---|---|
+| J1 | Batterij | B2B-XH-A (C158012) | BAT+ | GND | |
+| J2 | Motor | B2B-XH-A (C158012) | OUT1 | OUT2 | |
+| J3 | Microswitch | B3B-XH-A (C144394) | sensorvoeding (3,0 V, alleen wakker) | signaal | GND |
+| J4 | Knop extra voeren | B3B-XH-A (C144394) | sensorvoeding (3,0 V, alleen wakker) | signaal | GND |
+| J5 | Uitbreiding | 1×6 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, AUX1, AUX2 |
+
+- Een gewone schakelaar gebruikt alleen signaal en GND; op 3 polen past later ook een gevoede
+  sensor (hall, IR). Een 2-polige batterijstekker past daardoor niet zomaar in een ingang.
+- **Verkeerd insteken:**
+  - Batterij in de motorconnector: de body-diodes van de H-brug voeden VM (Vbat − ~1,4 V) en het bord
+    start; niets brandt door (stroom = verbruik van het bord). Stuurt de firmware de brug dan aan in
+    tegenfase, dan grijpt de OCP van de driver in (auto-retry). Overleefbaar volgens analyse, niet
+    getest. **Niet overleefbaar gegarandeerd** als er tegelijk een tweede pakket op J1 zit.
+  - Motor in de batterijconnector: er is geen bron, het bord blijft uit; een teruggedraaide motor
+    wordt door Q1 tegengehouden. Overleefbaar.
+  - Batterij (≤ 6,6 V) op een ingang: signaal via 100 kΩ (≤ 27 µA in de klemdiode, de LDO kan 100 µA
+    wegtrekken), sensorvoeding via de BAT54 (sper), ESD-diode CESD7V0D5 (VRWM 7 V) geleidt niet.
+    Overleefbaar.
+  - Uitbreidingsheader: alleen ESD-bescherming en 330 Ω op AUX; bedoeld voor 3,3 V-modules.
+- Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
+- 2 lagen, 1,6 mm, doel ≤ 45 × 55 mm, 4× M3-gat. Antenne aan de bordrand, geen koper eronder.
+
+## 3. Firmware
+
+### 3.1 Communicatie: MQTT in plaats van de native API
+
+Reden: je IoT-VLAN. Volgens je eigen HA-notities bereikt mDNS uit dat VLAN HA niet. Met de native API
+moet HA de slapende ESP zelf vinden en opnieuw verbinden; zonder mDNS kan dat tot een minuut duren,
+en al die tijd staat de radio aan. Met MQTT belt het bord zelf uit naar Mosquitto (draait al op HA),
+krijgt direct de retained berichten en is na ~4 s weer in slaap.
+
+- MQTT discovery maakt de entiteiten in HA aan. Birth/will uit, zodat entiteiten niet op
+  `unavailable` springen bij elke slaap; een heartbeat-sensor met `expire_after: 26h` bewaakt of het
+  bord nog leeft.
+- Klok: SNTP bij de dagelijkse sync, tegen de FortiGate (default gateway van het IoT-VLAN). Adres
+  van NTP-server en broker komen uit `secrets.yaml`.
+
+### 3.2 Klaargezette wijzigingen (retained)
+
+Alles wat het bord moet weten of doen, zet HA klaar als retained bericht. Het bord haalt het op bij
+de eerstvolgende wifi-sessie (na een voeding of uiterlijk binnen 24 uur) en bevestigt via zijn
+eigen state-topics.
+
+| Topic (onder `voerautomaat/<naam>/set/`) | Inhoud | Soort |
+|------|--------|-------|
+| `schedule` | voerschema, zie hieronder | blijvend |
+| `config` | JSON met instelwaarden: PWM, flanken per portie, time-out, stall-drempel, max. porties per dag | blijvend |
+| `pause_until` | datum/tijd, bv. vakantie | blijvend |
+| `feed_now` | aantal extra porties | eenmalig |
+| `calibrate` | meetrun, zie §3.4 | eenmalig |
+| `ota` | JSON met firmware-URL en md5 | eenmalig |
+| `ota_mode` | ON: wakker blijven voor handmatige OTA | blijvend tot OFF |
+
+- Blijvende waarden slaat het bord op in NVS en meldt het terug met een checksum, zodat HA kan
+  tonen of de wijziging is aangekomen.
+- Eenmalige opdrachten wist het bord zelf (leeg retained bericht) vóór het uitvoeren, zodat een
+  crash halverwege geen herhaling geeft.
+- Niet slapen voordat alles binnen is: het bord publiceert na het subscriben een markering op een
+  eigen topic en wacht tot die terugkomt. Geen vaste wachttijd.
+- Firmware-update: het bord haalt de binary zelf op (ESPHome `ota: platform: http_request`), alleen
+  als de md5 afwijkt van de draaiende firmware en de batterijspanning onder last hoog genoeg is.
+  Daarna meldt het de nieuwe versie. Let op: de binary bevat wifi- en MQTT-wachtwoord, dus host hem
+  op een plek die alleen vanuit het IoT-VLAN bereikbaar is, niet op `/local/` van HA zonder
+  nadenken. De URL staat in het retained bericht, niet in de firmware.
+- Lang indrukken van de knop houdt het bord 5 minuten wakker (zelfde als `ota_mode`).
+
+Het schema staat in HA als `input_text` (max. 255 tekens); een automation publiceert het retained
+bij elke wijziging.
+
+```
+kat:  07:00,2;12:30,1;18:00,2;22:30,1        tijd,porties
+vis:  09:00,1,/2                             elke 2 dagen
+vis:  09:00,1,1356                           ma, wo, vr, za (ISO-weekdagen)
+```
+
+Maximaal 8 regels.
+
+### 3.3 Wekcyclus
+
+1. Wek door timer of knop. Wifi staat uit (`enable_on_boot: false`).
+2. Timer en voeding gepland, of knop: voersequentie draaien.
+3. Wifi aan als er gevoerd is, als er een fout is, of als de laatste sync > 24 uur geleden is.
+   Publiceren, retained berichten ophalen, bij dagelijkse sync ook SNTP.
+4. Volgende wektijd = eerste van (volgende voeding, volgende sync). Deep sleep.
+
+Geen geldige klok (batterijen gewisseld) en geen wifi: opnieuw proberen met oplopende pauzes
+(1, 5, 30 min, dan elk uur), niet voeren. Dit staat als bekend gedrag in de README.
+
+### 3.4 Voersequentie
+
+Per portie: motor aan met zachte aanloop → stroom en microswitch volgen → rem zodra het ingestelde
+aantal flanken gezien is.
+
+- Geen flank binnen de time-out: fout `geen_rotatie`.
+- Stroom boven de stall-drempel langer dan ~300 ms: stoppen, kort achteruit, opnieuw (max. N keer),
+  daarna fout `vastgelopen`.
+- Per apparaat instelbaar: PWM, flanken per portie, time-out, stall-drempel, wel/niet achteruit,
+  actief niveau van de switch, of een tijdgestuurde portie zonder switch. Standaardwaarden via
+  substitutions, daarna bij te stellen via het retained `config`-topic zonder opnieuw te flashen.
+- **Meetrun (`calibrate`):** de motorgegevens van beide automaten zijn nog onbekend en worden met
+  het bord zelf gemeten. De run laat de motor een ingestelde tijd draaien en meldt gemiddelde en
+  piekstroom, aanloopstroom, batterijdip en de tijden van de switch-flanken. Blokkeerstroom: zelfde
+  run met de as met de hand tegengehouden. Uit die waarden volgen stall-drempel en time-out.
+- **Batterijbewaking tijdens het lopen:** VBAT wordt tijdens de sequentie snel bemonsterd. Onder
+  `motor_vbat_min` (per cel) gaat de PWM omlaag; lukt dat niet, dan stopt de motor met fout
+  `batterij_zwak`. Een brownout-reset tijdens het voeren leidt niet tot een herhaling van die
+  portie; de fout `brownout` wordt gemeld.
+- **Aantal cellen** (`cells`: 3 of 4) is een instelling per apparaat. Batterijpercentage, de
+  lage-batterijgrens en de grens voor OTA zijn per cel ingesteld (kat: 3 cellen, vis: 4).
+
+### 3.5 Entiteiten naar HA
+
+Laatste voeding (tijdstip, porties, resultaat), teller porties (total_increasing), foutstatus,
+batterijspanning in rust en onder last, gemiddelde en piekstroom van de motor, looptijd per portie,
+volgende geplande voeding, actief schema + checksum, wifi-RSSI, wekreden, heartbeat.
+
+### 3.6 Opbouw en tests
+
+- Eén gedeelde package `firmware/common/feeder.yaml`, met `kat.yaml` en `vis.yaml` die alleen
+  substitutions zetten.
+- Lokale external component `firmware/components/feeder/`. De schema-parser en de berekening van de
+  volgende wektijd zijn pure C++ zonder ESPHome-afhankelijkheden, met unit-tests die op de Mac
+  draaien (happy path, ongeldige invoer, middernacht, zomertijd, elke-N-dagen, pauze).
+- `esphome compile` voor beide configs moet slagen (ESPHome 2026.10.1 staat lokaal).
+- `secrets.yaml` niet in git; `secrets.yaml.example` wel.
+
+## 4. Energiebudget (aannames, na te meten)
+
+Volledige berekening in `docs/power-budget.md`. Samenvatting:
+
+- Slaapstroom ≈ 10 µA typisch, ≈ 14 µA plus het (onbekende) maximum van de ESP-module worst case.
+- ESP binnen spec tot 3,17 V batterij worst case (3,11 V typisch) bij 100 mA.
+- Bruikbaar (aanname): 4,5 Ah uit 3 C-cellen tot 1,06 V/cel, 6 Ah uit 4 cellen tot 0,8 V/cel.
+- Per jaar: slaap 88 mAh, dagelijkse sync 50 mAh, zelfontlading ~225 mAh, kat 4 voedingen/dag
+  730 mAh, vis 1 voeding/dag 183 mAh.
+
+| Pakket | Kat (≈ 1,09 Ah/jaar) | Vis (≈ 0,55 Ah/jaar) |
+|---|---|---|
+| 3 × C | 4,1 jaar | houdbaarheid cellen is de grens |
+| 4 × C | 5,5 jaar | houdbaarheid cellen is de grens |
+
+De eis van 2 jaar houdt op 3 cellen. Is de kattenmotor twee keer zo zwaar, dan 2,5 jaar op 3 cellen:
+binnen de eis, met kleine marge. De motorcijfers zijn een schatting: meet loop- en blokkeerstroom.
+
+## 5. Hardware-toolchain
+
+Een agent kan EasyEDA niet betrouwbaar aansturen, KiCad wel volledig vanaf de commandline. Daarom:
+
+1. KiCad 10 (10.0.8 geïnstalleerd via Homebrew); `kicad-cli` staat in
+   `/Applications/KiCad/KiCad.app/Contents/MacOS/`.
+2. Symbolen en footprints per LCSC-nummer ophalen met `easyeda2kicad`, zodat ze overeenkomen met
+   wat JLCPCB plaatst.
+3. Schema als echte `.kicad_sch` (gegenereerd met een Python-script in de repo), ERC met `kicad-cli`.
+4. Netlist → bord, plaatsing met een Python-script (pcbnew), routering met Freerouting (Java staat
+   er al), kopervlakken, DRC met de JLCPCB-ontwerpregels.
+5. `kicad-cli` exporteert gerbers, boorbestanden, CPL en schema-PDF; BOM-CSV met LCSC-nummers.
+6. Bestellen: zip + BOM + CPL uploaden op jlcpcb.com. Wie liever in EasyEDA blijft: EasyEDA Pro
+   importeert het KiCad-project.
+
+De bouwer mag van gereedschap wisselen als iets niet werkt, de controles in §6 blijven gelden.
+
+**Wat een agent niet kan:** bewijzen dat het bord werkt. ERC, DRC en een pin-voor-pin-vergelijking
+met de datasheets vangen de meeste fouten, maar de layout (antenne, kristal, motorstroomlus) vraagt
+een menselijke blik voor je bestelt. Bestel eerst 5 printen met 2 geassembleerd.
+
+## 6. Mijlpalen en controles
+
+De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema is weggegooid werk.
+
+**M0 – Verifiëren** (geen ontwerpwerk)
+- Datasheets lezen van module, driver, LDO, kristal; pinouts en grenswaarden noteren in
+  `docs/datasheet-notes.md` met paginaverwijzing. Niets uit het hoofd.
+- Voorraad en LCSC-nummers opnieuw controleren; driverkeuze volgens de beslisregel.
+- In de ESPHome-documentatie bevestigen: deep sleep en ext1-wek op de C6, 32 kHz-kristal als
+  RTC-klokbron via `sdkconfig_options`, tijd blijft geldig over deep sleep, MQTT op ESP-IDF.
+- Klaar als: `docs/datasheet-notes.md` en een definitieve pinindeling bestaan.
+
+**M1 – Schema**
+- KiCad-project, schema, ERC zonder fouten, BOM met LCSC-nummers, schema-PDF.
+- Klaar als: ERC schoon, elke IC-pin in een tabel naast de datasheet gelegd, BOM-regels allemaal op
+  voorraad.
+
+**M2 – Firmware**
+- Component, YAML's, unit-tests, HA-package (`homeassistant/voerautomaat.yaml`: input_text,
+  automation voor retained publish, sync-status, meldingen bij fout en gemiste heartbeat).
+- Klaar als: unit-tests groen, beide configs compileren, HA-package valideert als YAML.
+
+**⏸ Review door Tom** (schema-PDF, pinindeling, schema-formaat)
+
+**M3 – Layout en productiebestanden**
+- Plaatsing, routering, DRC, renders (voor- en achterkant als PNG, door de bouwer zelf bekeken).
+- Klaar als: DRC schoon tegen JLCPCB-regels, geen ongerouteerde netten, antenne-keepout vrij,
+  gerber-zip + BOM + CPL in `hardware/fab/`.
+
+**M4 – Documentatie**
+- README (wat, aansluiten, flashen, variabelen), `docs/bringup.md` met meetpunten: slaapstroom
+  ≤ 20 µA, kristal loopt, motorstroom-kalibratie, drift over 24 uur.
+
+## 7. Repo-indeling
+
+```
+PLAN.md  README.md
+hardware/    KiCad-project, scripts/, lib/ (LCSC-onderdelen), fab/
+firmware/    common/feeder.yaml, kat.yaml, vis.yaml, components/feeder/, tests/, secrets.yaml.example
+homeassistant/voerautomaat.yaml
+docs/        datasheet-notes.md, schematic.pdf, power-budget.md, bringup.md
+```
+
+Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
+
+## 8. Risico's
+
+| Risico | Maatregel |
+|--------|-----------|
+| DRV8213 raakt uitverkocht (251 stuks) | Beslisregel in M0 gaf de DRV8213RTER; vóór bestellen voorraad opnieuw checken, uitwijk DRV8837 + INA180 vraagt een schemawijziging |
+| Kristal start niet, klok valt terug op de interne RC (procenten drift) | Load-caps volgens Espressif, klokbron als diagnostiek-entiteit, meetpunt in bring-up |
+| Brownout bij motoraanloop op bijna lege cellen | Geen batterij-Schottky meer (3 cellen). Stroomregeling driver, zachte aanloop, snelle VBAT-bewaking in firmware, geen wifi tijdens het lopen. Vangnet: brownout-reset, motor stopt (driver-VCC weg), RTC-tijd blijft, portie niet herhaald, fout gemeld. Niet in hardware gegarandeerd; meten bij bring-up |
+| Inwendige weerstand van een 3-cels pakket onbekend | Meetrun meldt de batterijdip; drempel `motor_vbat_min` per cel instelbaar |
+| Verkeerd ingestoken connector | XH-2 voor batterij/motor, XH-3 voor ingangen; serie-R + ESD op ingangen; analyse in §2.6 |
+| Autorouter levert een matige layout | Plaatsingsregels in het script, renders bekijken, review door Tom vóór bestellen |
+| Wifi weg na batterijwissel: geen klok, dus geen voeding | Oplopende herkansingen, melding in HA via heartbeat, staat in README |
+
+## 9. Besloten (2026-11-28)
+
+1. KiCad via Homebrew: akkoord.
+2. MQTT, met retained berichten voor alle wijzigingen en updates (§3.2).
+3. Motorgegevens zijn onbekend en worden gemeten met de meetrun van het bord (§3.4). Het ontwerp
+   mag er dus niet van afhangen.
+4. NTP: de FortiGate, default gateway van het IoT-VLAN.
+
+Nog open: de beschikbare ruimte voor het bord in beide automaten (nodig vóór M3).
