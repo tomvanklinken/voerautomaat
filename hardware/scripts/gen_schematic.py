@@ -86,18 +86,19 @@ CUSTOM_SYMBOLS = {
         "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm",
         "https://www.ti.com/lit/ds/symlink/drv8213.pdf", 15.24, 22.86,
         left=[("13", "IN1", "input"), ("12", "IN2", "input"), ("14", "GAINSEL", "input"),
-              ("15", "IMODE", "input"), ("11", "SMODE", "input"), ("16", "VREF", "input"),
-              ("3", "nSTALL", "passive"), ("10", "TINRUSH", "output")],
+              ("15", "IMODE", "input"), ("16", "VREF", "input"), ("10", "TINRUSH", "output")],
         right=[("5", "VM", "power_in"), ("2", "VCC", "power_in"), ("6", "OUT1", "output"),
                ("8", "OUT2", "output"), ("1", "IPROPI", "output"), ("4", "nFAULT", "open_collector")],
-        bottom=[("9", "GND", "power_in"), ("7", "PGND", "power_in"), ("17", "EP", "passive")],
+        bottom=[("11", "SMODE", "input"), ("3", "nSTALL", "passive"), ("9", "GND", "power_in"),
+                ("7", "PGND", "power_in"), ("17", "EP", "passive")],
     ),
-    "TPS7A2533DRV": _box_symbol(
-        "TPS7A2533DRV", "U", "TPS7A2533DRVR",
+    "TPS7A2633DRV": _box_symbol(
+        "TPS7A2633DRV", "U", "TPS7A2633DRVR",
         "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm",
-        "https://www.ti.com/lit/ds/symlink/tps7a25.pdf", 12.7, 10.16,
-        left=[("6", "IN", "power_in"), ("4", "EN", "input"), ("2", "NC", "no_connect")],
-        right=[("1", "OUT", "power_out"), ("3", "PG", "open_collector")],
+        "https://www.ti.com/lit/ds/symlink/tps7a26.pdf", 12.7, 10.16,
+        # NC and PG are tied to GND for better thermal performance (TPS7A26 datasheet, pin table).
+        left=[("6", "IN", "power_in"), ("4", "EN", "input"), ("2", "NC", "passive")],
+        right=[("1", "OUT", "power_out"), ("3", "PG", "passive")],
         bottom=[("5", "GND", "power_in"), ("7", "EP", "passive")],
     ),
 }
@@ -270,9 +271,10 @@ def build() -> None:
                       {"1": "VSYS", "2": "VBUS"}, "USB naar VSYS, lage lekstroom"))
     C("C3", "10u", 120, 50, "VSYS")
     C("C4", "100n", 130, 50, "VSYS")
-    PARTS.append(Part("U2", "voerautomaat:TPS7A2533DRV", "TPS7A2533DRVR",
-                      "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm", "C2867820", 160, 40, 0,
-                      {"6": "VSYS", "4": "VSYS", "2": "", "1": "+3V3", "3": "", "5": "GND", "7": "GND"}))
+    PARTS.append(Part("U2", "voerautomaat:TPS7A2633DRV", "TPS7A2633DRVR",
+                      "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm", "C2876256", 160, 40, 0,
+                      {"6": "VSYS", "4": "VSYS", "2": "GND", "1": "+3V3", "3": "GND", "5": "GND", "7": "GND"},
+                      "500 mA, ICL >= 525 mA"))
     C("C5", "47u", 185, 50, "+3V3")
     C("C6", "22u", 195, 50, "+3V3")
     # Battery voltage measurement, switched so it draws nothing in deep sleep.
@@ -314,7 +316,7 @@ def build() -> None:
                           "5": "IPROPI", "6": "VBAT_ADC", "8": "EN", "9": "MOT_IN1", "10": "SENS_SIG",
                           "12": "XTAL_P", "13": "XTAL_N", "15": "BTN", "16": "MOT_IN2", "17": "USB_DN",
                           "18": "USB_DP", "19": "SW3V3", "20": "GAINSEL", "22": "LED_N", "23": "BOOT",
-                          "24": "AUX1", "25": "SENS_BIAS", "26": "NFAULT", "27": "SENS_DRIVE", "28": "I2C_SDA",
+                          "24": "IMODE", "25": "SENS_BIAS", "26": "NFAULT", "27": "SENS_DRIVE", "28": "I2C_SDA",
                           "29": "I2C_SCL", "30": "SENS_EDGE", "31": "UART_TX"}))
     C("C7", "100n", 300, 50, "+3V3", note="bij pin 3")
     PARTS.append(Part("Y1", "Device:Crystal", "32.768kHz", "Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm",
@@ -341,7 +343,7 @@ def build() -> None:
     frame("Motordriver DRV8213RTE", 335, 12, 408, 120)
     PARTS.append(Part("U3", "voerautomaat:DRV8213RTE", "DRV8213RTER",
                       "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm", "C31829946", 370, 55, 0,
-                      {"13": "MOT_IN1", "12": "MOT_IN2", "14": "GAINSEL", "15": "SW3V3", "11": "GND",
+                      {"13": "MOT_IN1", "12": "MOT_IN2", "14": "GAINSEL", "15": "IMODE", "11": "GND",
                        "16": "VREF", "3": "GND", "10": "", "5": "VBAT", "2": "SW3V3", "6": "MOT_A",
                        "8": "MOT_B", "1": "IPROPI", "4": "NFAULT", "9": "GND", "7": "GND", "17": "GND"}))
     R("R16", "3.6k", 345, 95, "IPROPI", "GND", note="RIPROPI")
@@ -350,8 +352,9 @@ def build() -> None:
     R("R18", "100k", 378, 95, "VREF", "GND")
     C("C16", "100n", 390, 95, "SW3V3", note="VCC")
     R("R19", "100k", 345, 22, "MOT_IN1", "GND", rot=0)
-    R("R20", "100k", 345, 30, "MOT_IN2", "GND", rot=0)
+    R("R20", "100k", 345, 35, "MOT_IN2", "GND", rot=0)
     R("R21", "10k", 400, 95, "NFAULT", "SW3V3")
+    R("R30", "10k", 400, 72, "SW3V3", "IMODE", note="IMODE hoog = stroomregeling aan als GPIO18 zweeft")
     PARTS.append(Part("J2", "Connector_Generic:Conn_01x02", "MOTOR",
                       "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "C158012", 402, 30, 0,
                       {"1": "MOT_A", "2": "MOT_B"}, "XH-2: 1 = OUT1, 2 = OUT2"))
@@ -395,14 +398,12 @@ def build() -> None:
     R("R25", "1M", 80, 222, "+3V3", "BTN_C", note="pull-up, wekt ook in slaap")
     R("R26", "100k", 95, 235, "BTN_C", "BTN", rot=0, note="beveiliging")
     C("C19", "10n", 110, 250, "BTN")
-    PARTS.append(Part("J5", "Connector_Generic:Conn_01x06", "UITBREIDING",
-                      "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical", "", 300, 235, 0,
-                      {"1": "+3V3", "2": "GND", "3": "I2C_SDA", "4": "I2C_SCL", "5": "AUX1_C", "6": "UART_TX"},
+    PARTS.append(Part("J5", "Connector_Generic:Conn_01x05", "UITBREIDING",
+                      "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical", "", 300, 235, 0,
+                      {"1": "+3V3", "2": "GND", "3": "I2C_SDA", "4": "I2C_SCL", "5": "UART_TX"},
                       "niet gemonteerd", in_bom=False, dnp=True))
     R("R27", "4.7k", 200, 222, "+3V3", "I2C_SDA")
     R("R28", "4.7k", 212, 222, "+3V3", "I2C_SCL")
-    R("R29", "330", 240, 235, "AUX1", "AUX1_C", rot=0)
-    ESD("D8", 255, 252, "AUX1_C")
     ESD("D9", 200, 252, "I2C_SDA")
     ESD("D10", 212, 252, "I2C_SCL")
     for i in range(4):
@@ -483,7 +484,12 @@ def generate() -> tuple[str, dict[str, list[tuple[str, str]]]]:
         two_pin = part.lib_id in ("Device:R", "Device:C", "Device:D_TVS", "Device:LED", "Device:D",
                                   "Device:D_Schottky", "Device:Crystal", "Switch:SW_Push")
         vertical = (part.rot in (0, 180)) == (part.lib_id in ("Device:R", "Device:C"))
-        if two_pin and vertical:
+        if part.lib_id.startswith("Transistor_FET:"):
+            # Upper right of the body: clear of the gate label (top) and the S/D labels (sides).
+            ref_x, ref_y, val_y = part.x + 7.62, part.y - 7.62, part.y - 5.08
+            if part.rot == 0:
+                ref_x, ref_y, val_y = part.x + 10.16, part.y - 1.27, part.y + 1.27
+        elif two_pin and vertical:
             # Text to the right of the body, clear of the labels above and below.
             ref_x, ref_y, val_y = part.x + 5.08, part.y - 1.27, part.y + 1.27
         elif two_pin:
@@ -491,14 +497,16 @@ def generate() -> tuple[str, dict[str, list[tuple[str, str]]]]:
         else:
             ref_x, ref_y, val_y = part.x, part.y - 7.62, part.y + 7.62
         big = {"RF_Module:ESP32-C6-MINI-1": 31, "Connector:USB_C_Receptacle_USB2.0_16P": 25,
-               "voerautomaat:TPS7A2533DRV": 10, "voerautomaat:DRV8213RTE": 17}
+               "voerautomaat:TPS7A2633DRV": 10, "voerautomaat:DRV8213RTE": 17}
         if part.lib_id in big:
             # Large symbols: keep the text clear of the pins.
             ref_y, val_y = part.y - big[part.lib_id], part.y + big[part.lib_id]
             ref_x = part.x
         is_power = part.lib_id.startswith("power:")
-        props = [prop("Reference", part.ref, ref_x, ref_y, hide=is_power),
-                 prop("Value", part.value, ref_x, val_y),
+        # KiCad draws field text relative to the symbol rotation; keep FET texts horizontal.
+        text_angle = (360 - part.rot) % 360 if part.lib_id.startswith("Transistor_FET:") else 0
+        props = [prop("Reference", part.ref, ref_x, ref_y, hide=is_power, angle=text_angle),
+                 prop("Value", part.value, ref_x, val_y, angle=text_angle),
                  prop("Footprint", fp, part.x, part.y, hide=True),
                  prop("Datasheet", "", part.x, part.y, hide=True)]
         if part.lcsc:
@@ -645,9 +653,10 @@ DATASHEET_FUNCTIONS = {
         "9": "GND", "10": "TINRUSH (open als stall uit)", "11": "SMODE tri-level (open = intern 510 mV!)",
         "12": "IN2 (200k pull-down intern)", "13": "IN1 (200k pull-down intern)", "14": "GAINSEL tri-level",
         "15": "IMODE tri-level", "16": "VREF <= min(3,3 V, VM-1,25 V)", "17": "thermal pad naar GND"}),
-    "U2": ("TPS7A25 SBVS372C, tabel 5-1 (p.3), vaste versie", {
-        "1": "OUT, COUT 1-100 uF", "2": "NC", "3": "PG open drain (mag open)", "4": "EN (niet zweven)",
-        "5": "GND", "6": "IN 2,4-18 V, CIN >= 1 uF", "7": "thermal pad naar GND"}),
+    "U2": ("TPS7A26 (TI), pin functions p.3, vaste versie", {
+        "1": "OUT, COUT 1-100 uF", "2": "NC (beter thermisch aan GND)",
+        "3": "PG open collector (mag open; beter thermisch aan GND)", "4": "EN (niet zweven)",
+        "5": "GND", "6": "IN 2,4-18 V, CIN >= 1 uF", "7": "thermal pad naar GND of zwevend"}),
     "U4": ("USBLC6-2SC6 (ST), pinout SOT-23-6", {
         "1": "I/O1", "2": "GND", "3": "I/O2", "4": "I/O2", "5": "VBUS", "6": "I/O1"}),
     "U5": ("SN74LVC1G17 SCES351Y, DBV-pinout (p.3)", {

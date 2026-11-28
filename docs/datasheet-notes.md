@@ -11,7 +11,8 @@ Gebruikte documenten:
 | ESP32-C6 (chip) | *ESP32-C6 Series Datasheet* v1.6 | espressif.com |
 | ESP32-C6 ontwerp | *ESP32-C6 Hardware Design Guidelines* (release master) | docs.espressif.com |
 | DRV8213 | TI SLVSGV9 (augustus 2023) | ti.com |
-| TPS7A25 | TI SBVS372C (december 2022) | ti.com |
+| TPS7A25 (vervallen) | TI SBVS372C (december 2022) | ti.com |
+| TPS7A26 | TI TPS7A26 datasheet (rev. A) | ti.com |
 | HT7833 (vervallen) | Holtek *HT78XX Series* Rev. 1.00 + LCSC-attributen C50936 | datasheets.com, LCSC |
 | Kristal | Citizen CM315D | LCSC C182057 |
 | AO3401A | AOS AO3401A | LCSC C15127 |
@@ -110,8 +111,14 @@ Keuzes in dit ontwerp (RTE):
   reset en bij een crash is VCC = 0 → UVLO → uitgangen Hi-Z. De tri-level-biasstromen (10,5 µA
   pull-up, 83 kΩ pull-down) zitten aan VCC; de datasheet zegt niet of die in sleep uit zijn. Met VCC
   uit doet dat er niet meer toe. Dit vervangt de "nSLEEP-pull-down" uit het plan.
-- **IMODE aan `SW3V3`** (= High): stroomregeling altijd aan, als hardwaregrens op de bovenkant van het
-  meetbereik. **SMODE aan GND**, zodat de VREF-pin gebruikt wordt (open zou 510 mV intern kiezen).
+- **IMODE op GPIO18** met 10 kΩ pull-up naar `SW3V3` (na review; eerst vast aan `SW3V3`). Zwevende
+  pin = High = stroomregeling altijd aan; laag = uit. Ook Hi-Z zou met nSTALL = GND "regulation at
+  all times" geven (tabel 8-4), de pull-up maakt het eenduidig. 10 kΩ tegen de interne 83 kΩ geeft
+  ≈ 2,9 V (> 1,45 V). In slaap zweeft GPIO18 en is `SW3V3` 0 V: 0 µA.
+- **Gelatcht of live?** De datasheet zegt alleen van nSTALL dat de stand "is latched at power-up"
+  (p.18). Over GAINSEL en IMODE staat er niets; ook niet of ze tijdens bedrijf mogen wisselen.
+  **ONBEKEND.** De firmware zet beide vóór `SW3V3` (driver-VCC) aan gaat en verandert ze niet terwijl
+  de motor loopt; dan werkt het in beide gevallen. **SMODE aan GND**, zodat de VREF-pin gebruikt wordt (open zou 510 mV intern kiezen).
 - **nSTALL aan GND**: hardware-stalldetectie uit, TINRUSH open. De firmware detecteert vastlopen op de
   IPROPI-meting met een per apparaat instelbare drempel; de hardwaredrempel zou aan dezelfde VREF
   hangen als de klem en de stroomregeling.
@@ -127,7 +134,31 @@ Keuzes in dit ontwerp (RTE):
 - **GAINSEL op GPIO15**: laag, hoog, of ingang (= Hi-Z). Firmware kiest het bereik; een meetrun begint
   op Low (OCP 4 A).
 
-## 4. LDO: HT7833 vervalt, TPS7A2533 (TI SBVS372C)
+## 4. LDO: HT7833 vervalt, eerst TPS7A2533, na review TPS7A2633
+
+**Na review vervangen door de TPS7A2633DRVR** (C2876256, 1477 op voorraad). Reden: de module vraagt
+een voeding van ≥ 0,5 A (tabel 6-2) en zendt pieken tot 382 mA (tabel 6-4, 802.11b @ 20,5 dBm);
+de TPS7A25 begrenst al vanaf 325 mA. Gecontroleerd in de TPS7A26-datasheet:
+
+| Wat | TPS7A2633 | Bron |
+|---|---|---|
+| IOUT | 0–500 mA | p.4, aanbevolen bedrijf |
+| Stroomgrens ICL (VOUT = 0,9 × nom) | 525 min / 717 typ / 970 max mA | p.5 |
+| Dropout | 92/145 mV @ 100 mA; 173/280 mV @ 250 mA; 355/590 mV @ 500 mA (typ/max) | p.5 |
+| IGND | 2 typ / 4,5 max µA @ 0 mA; 15 µA typ @ 1 mA | p.5 |
+| Shutdown | 325/600 nA | p.5 |
+| VIN | 2,4–18 V (abs. max 20 V) | p.4 |
+| UVLO vallend | 2,09 V typ | p.5 |
+| CIN / COUT | ≥ 1 µF / 1–100 µF | p.4 |
+| Overshoot-pulldown | 100 µA in serie met 5,5 kΩ, > 60 mV boven nominaal | p.15 |
+| Pinnen (vast) | 1 OUT, 2 NC, 3 PG, 4 EN, 5 GND, pad; NC en PG mogen zweven, "better thermal performance" aan GND | p.3 |
+| Behuizing | DRV0006A, WSON-6 2 × 2 mm, pad 1 × 1,6 mm (zelfde footprint als TPS7A25) | pakkettekening |
+| RθJA | 73,3 °C/W | p.4 |
+
+Wat ervoor is ingeleverd: niets wezenlijks; dropout bij 100 mA is gelijk, Iq gelijk. Bij 382 mA en
+3,6 V in dissipeert hij ≈ 0,1 W (≈ 7 °C stijging), kortstondig.
+
+Oorspronkelijke keuze (blijft ter referentie):
 
 HT7833 volgens Holtek Rev. 1.00 (p.2–3): abs. max 8,5 V, bedrijf VIN ≤ 8 V, Iq 5 µA typ / 7 µA max
 (in de PDF staat door een fontfout "mA"; LCSC noemt 7 µA standby), dropout 360/500 mV bij 500 mA,
@@ -195,11 +226,13 @@ AO3401A 855 491, B2B-XH-A 423 067, B3B-XH-A (C144394) 67 568.
 | 3 | Geschakelde pull-up op GPIO10 | GPIO14 | GPIO10 niet uitgevoerd op de module |
 | 4 | nSTALL/nFAULT op GPIO21 | nFAULT op GPIO20, nSTALL naar GND | stall in firmware; nSTALL apart zou een permanente pull-up vragen |
 | 5 | Status-LED op GPIO14 | GPIO8, actief laag + 10 kΩ pull-up | GPIO8 heeft een pull-up nodig voor download-mode |
-| 6 | AUX1/AUX2 op GPIO4/5 | alleen AUX1 op GPIO18; GPIO19 = sensorbias, GPIO21 = DRIVE, GPIO17 = sensorflanken | universele rotatiesensoringang |
+| 6 | AUX1/AUX2 op GPIO4/5 | geen AUX meer; GPIO18 = IMODE, GPIO19 = sensorbias, GPIO21 = DRIVE, GPIO17 = sensorflanken | universele rotatiesensoringang, IMODE op GPIO |
 | 7 | HT7833 + 2 Schottky's | P-FET-ompoolbeveiliging + P-FET-vermogenspad (gate aan VBUS) + TPS7A2533; USB via S1M | eis 3 cellen; HT7833-cijfers waren ook fout |
 | 8 | Deler ≤ 1 µA permanent | laagohmige deler (100 k/47 k) achter een P-FET-schakelaar | snelle meting voor de batterijbewaking tijdens het motorlopen, 0 µA in slaap |
 | 9 | IPROPI 0–2 V | 0–1,1 V, VREF 1,18 V | VREF ≤ VM − 1,25 V bij 3 lege cellen |
-| 10 | 100 + 22 µF op 3V3 | 47 + 22 µF | TPS7A25 COUT ≤ 100 µF |
+| 10 | 100 + 22 µF op 3V3 | 47 + 22 µF | TPS7A25/26 COUT ≤ 100 µF |
+| 15 | TPS7A2533 (300 mA) | TPS7A2633 (500 mA, ICL ≥ 525 mA) | module vraagt ≥ 0,5 A, TX-pieken 382 mA (review) |
+| 16 | IMODE vast aan `SW3V3` | IMODE op GPIO18 + 10 kΩ pull-up, firmware `current_limit` | regeling niet aan het meetbereik vastknopen (review); AUX1 vervalt |
 | 11 | Kristal-caps "volgens HDG" | 18 pF C0G | CL 12,5 pF van C182057 |
 | 12 | 2-polige ingangen | XH-3 met serie-R en ESD-diode | wens eigenaar, verwisselbestendig |
 | 13 | Microswitch-ingang | universele sensoringang DRIVE / SIGNAL / COM met Schmitt-trigger | vis heeft een IR-spleetsensor |
@@ -224,8 +257,8 @@ DRIVE-weerstand: IR-LED VF ≈ 1,2–1,5 V (aanname, niet gemeten): (3,3 − ~0,
 - **easyeda2kicad werkte niet**: de EasyEDA-API (`easyeda.com/api/products/<LCSC>/components`)
   antwoordt met HTTP 403 (CloudFront). Er is niet geprobeerd dat te omzeilen. Symbolen en
   footprints komen daarom uit de KiCad 10-standaardbibliotheken (footprints gekozen op de
-  TI-pakkettekeningen: DRV8213 RTE0016C met pad 1,68 × 1,68 mm, TPS7A25 DRV0006A met pad 1 × 1,6 mm),
-  plus twee eigen symbolen (DRV8213RTE, TPS7A2533DRV) die het script genereert. **Vóór de layout (M3)
+  TI-pakkettekeningen: DRV8213 RTE0016C met pad 1,68 × 1,68 mm, TPS7A25/26 DRV0006A met pad 1 × 1,6 mm),
+  plus twee eigen symbolen (DRV8213RTE, TPS7A2633DRV) die het script genereert. **Vóór de layout (M3)
   moeten de footprints naast de LCSC-footprints gelegd worden**, of easyeda2kicad opnieuw proberen.
 - De host-tests draaien met Apple clang 21; de Command Line Tools op deze Mac hebben een onvolledige
   `usr/include/c++/v1`. `firmware/tests/run_tests.sh` gebruikt dan de libc++-headers uit de SDK.

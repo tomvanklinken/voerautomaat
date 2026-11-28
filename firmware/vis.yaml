@@ -19,6 +19,8 @@ substitutions:
   stall_ma: "250"
   gain: mid                       # small motor: 60-350 mA range
   max_portions_per_day: "3"       # overfeeding fish is worse than a missed feed
+  current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
+  wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
 
 packages:
   common: !include common/feeder.yaml

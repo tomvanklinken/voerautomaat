@@ -252,6 +252,9 @@ struct FeederConfig {
   bool com_to_vcc{false};
   uint8_t max_portions_per_day{10};
   Gain gain{Gain::LOW_GAIN};
+  // DRV8213 current regulation (IMODE): on = the driver chops at ITRIP, which equals the top of the
+  // selected GAINSEL range (1.60 A / 312 mA / 67 mA); off = only the OCP limit (4 A / 0.8 A / 0.16 A).
+  bool current_limit{true};
   uint16_t motor_vbat_min_cell_mv{1000};  // battery guard while the motor runs (per cell)
 };
 

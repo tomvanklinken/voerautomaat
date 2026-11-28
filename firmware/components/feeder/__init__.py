@@ -49,7 +49,7 @@ CONF_BATTERY = "battery"
 CONF_TIMING = "timing"
 CONF_SENSORS = "sensors"
 
-PIN_KEYS_OUT = ["in1", "in2", "enable", "gainsel", "led", "sensor_drive", "sensor_bias"]
+PIN_KEYS_OUT = ["in1", "in2", "enable", "gainsel", "imode", "led", "sensor_drive", "sensor_bias"]
 PIN_KEYS_IN = ["fault", "button", "sensor_edge"]
 SensorType = feeder_core_ns.enum("SensorType", is_class=True)
 SENSOR_TYPES = {"switch": SensorType.SWITCH, "ir_pair": SensorType.IR_PAIR, "hall": SensorType.HALL}
@@ -84,6 +84,7 @@ DEFAULTS_SCHEMA = cv.Schema(
         cv.Optional("debounce_us", default=20000): cv.int_range(0, 500000),
         cv.Optional("max_portions_per_day", default=10): cv.int_range(1, 100),
         cv.Optional("gain", default="low"): cv.enum(GAINS, lower=True),
+        cv.Optional("current_limit", default=True): cv.boolean,
         cv.Optional("motor_vbat_min_cell_mv", default=1000): cv.int_range(800, 1400),
     }
 )
@@ -246,6 +247,7 @@ async def to_code(config):
             pin_vars["fault"], pin_vars["button"], pin_vars["led"],
         )
     )
+    cg.add(var.set_imode_pin(pin_vars["imode"]))
     cg.add(var.set_sensor_pins(pin_vars["sensor_edge"], pin_vars["sensor_drive"], pin_vars["sensor_bias"]))
 
     adc = config[CONF_ADC]
@@ -277,6 +279,7 @@ async def to_code(config):
         ("com_to_vcc", d["com_to_vcc"]),
         ("max_portions_per_day", d["max_portions_per_day"]),
         ("gain", d["gain"]),
+        ("current_limit", d["current_limit"]),
         ("motor_vbat_min_cell_mv", d["motor_vbat_min_cell_mv"]),
     )
     cg.add(var.set_default_config(cfg))

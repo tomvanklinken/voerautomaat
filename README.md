@@ -39,7 +39,7 @@ Per bord: 2× XHP-2, 2× XHP-3, 10 contacten (plus reserve).
 | **J2 Motor** (XH-2) | OUT1 | OUT2 | | max. ~1,6 A (stroombegrenzing driver) |
 | **J3 Rotatiesensor** (XH-3) | DRIVE | SIGNAL | COM | zie hieronder |
 | **J4 Knop extra voeren** (XH-3) | knopvoeding ≈ 3,0 V (alleen als het bord wakker is) | knop | GND | knop tussen pin 2 en 3, normaal open |
-| **J5 Uitbreiding** (1×6 2,54 mm, niet gemonteerd) | 3V3 | GND | SDA | pin 4 SCL, pin 5 AUX1 (GPIO18), pin 6 TXD0 (logs); alleen voor 3,3 V-modules |
+| **J5 Uitbreiding** (1×5 2,54 mm, niet gemonteerd) | 3V3 | GND | SDA | pin 4 SCL, pin 5 TXD0 (logs); alleen voor 3,3 V-modules |
 
 J3 per automaat:
 
@@ -101,6 +101,8 @@ retained `config`-topic zonder te flashen):
 | `sensor_blank_ms` | 300 | 500 | sensor negeren na de start |
 | `stall_ma` | 800 | 250 | vastloopdrempel |
 | `gain` | low | mid | meetbereik driver: low 1,49 A, mid 291 mA, high 62 mA vol |
+| `current_limit` | true | true | stroomregeling van de driver aan (ITRIP = bovenkant meetbereik); `false` als de aanloopstroom boven het gekozen bereik ligt |
+| `wifi_output_power` | 17dB | 17dB | maximaal zendvermogen; stroom bij deze stand nog te meten |
 
 Schema-formaat (HA `input_text`): `07:00,2;12:30,1` (tijd,porties), `09:00,1,/2` (elke 2 dagen),
 `09:00,1,1356` (ISO-weekdagen). Maximaal 8 regels.

@@ -139,6 +139,21 @@ void FeederComponent::set_gain_(Gain gain) {
   this->active_gain_ = gain;
 }
 
+// IMODE: input (floating) = 10 kΩ pull-up to SW3V3 = regulation on (also the state during reset
+// and boot); output low = regulation off. Set before SW3V3 comes up, in case the driver latches
+// its configuration pins at power-up (the datasheet does not say; see docs/datasheet-notes.md).
+void FeederComponent::set_current_limit_(bool on) {
+  gpio_num_t g = static_cast<gpio_num_t>(this->imode_->get_pin());
+  gpio_set_pull_mode(g, GPIO_FLOATING);
+  if (on) {
+    gpio_set_direction(g, GPIO_MODE_INPUT);
+  } else {
+    gpio_set_level(g, 0);
+    gpio_set_direction(g, GPIO_MODE_OUTPUT);
+  }
+  this->active_current_limit_ = on;
+}
+
 // SW3V3 powers the driver logic (VCC), sensor supply, VREF divider, pull-ups and the battery
 // divider switch. Off means the motor driver is unpowered and cannot drive the motor.
 void FeederComponent::power_aux_(bool on) {
@@ -263,7 +278,7 @@ void FeederComponent::prepare_pins_for_sleep_() {
     gpio_set_level(g, 0);
     gpio_hold_en(g);
   }
-  for (InternalGPIOPin *p : {this->gainsel_, this->drive_, this->bias_}) {
+  for (InternalGPIOPin *p : {this->gainsel_, this->drive_, this->bias_, this->imode_}) {
     gpio_num_t g = static_cast<gpio_num_t>(p->get_pin());
     gpio_reset_pin(g);
     gpio_set_direction(g, GPIO_MODE_INPUT);
@@ -333,8 +348,9 @@ void FeederComponent::setup() {
     rtc_gpio_deinit(button_gpio);
   for (InternalGPIOPin *p : {this->led_, this->switch_, this->button_, this->fault_})
     p->setup();
-  for (InternalGPIOPin *p : {this->drive_, this->bias_})
+  for (InternalGPIOPin *p : {this->drive_, this->bias_, this->imode_})
     gpio_hold_dis(static_cast<gpio_num_t>(p->get_pin()));
+  this->set_current_limit_(true);
 
   this->motor_hw_init_();
   this->power_aux_(false);
@@ -451,9 +467,11 @@ void FeederComponent::start_feeding_(uint32_t portions, const char *source) {
   this->portions_this_run_ = portions;
   this->portions_done_ = 0;
   this->last_feed_utc_ = now;
+  // Driver configuration pins first, then its supply.
+  this->set_gain_(this->state_.config.gain);
+  this->set_current_limit_(this->state_.config.current_limit);
   this->power_aux_(true);
   this->sensor_power_(true);
-  this->set_gain_(this->state_.config.gain);
   this->vbat_load_mv_ = UINT32_MAX;
   this->last_peak_ma_ = 0;
   this->last_avg_ma_ = 0;
@@ -529,9 +547,10 @@ void FeederComponent::start_calibration_(const CalibrateRequest &req) {
   if (wifi::global_wifi_component != nullptr && !wifi::global_wifi_component->is_disabled())
     wifi::global_wifi_component->disable();
   this->calibration_req_ = req;
+  this->set_gain_(req.gain);
+  this->set_current_limit_(this->state_.config.current_limit);
   this->power_aux_(true);
   this->sensor_power_(true);
-  this->set_gain_(req.gain);
   this->cal_sig_min_mv_ = UINT32_MAX;
   this->cal_sig_max_mv_ = 0;
   this->cal_start_ms_ = millis();
@@ -587,16 +606,16 @@ void FeederComponent::loop_calibration_() {
       edges += ',';
     edges += std::to_string(e);
   }
-  char buf[480];
+  char buf[700];
   snprintf(buf, sizeof(buf),
            "{\"run_ms\":%" PRIu32 ",\"gain\":\"%s\",\"inrush_ma\":%" PRIu32 ",\"avg_ma\":%" PRIu32
            ",\"peak_ma\":%" PRIu32 ",\"vbat_rest_mv\":%" PRIu32 ",\"vbat_min_mv\":%" PRIu32 ",\"aborted\":%s,"
-           "\"sensor\":\"%s\",\"signal_min_mv\":%" PRIu32 ",\"signal_max_mv\":%" PRIu32 ",\"edges\":%" PRIu32
+           "\"current_limit\":%s,\"sensor\":\"%s\",\"signal_min_mv\":%" PRIu32 ",\"signal_max_mv\":%" PRIu32 ",\"edges\":%" PRIu32
            ",\"edges_per_s\":%.2f,\"edges_ms\":[%s]}",
            t, gain_name(this->calibration_req_.gain), this->cal_inrush_ma_,
            this->cal_samples_ ? static_cast<uint32_t>(this->cal_sum_ma_ / this->cal_samples_) : 0, this->cal_peak_ma_,
            this->vbat_rest_mv_, this->cal_min_vbat_mv_, battery_low ? "true" : "false",
-           sensor_type_name(this->state_.config.sensor_type),
+           this->active_current_limit_ ? "true" : "false", sensor_type_name(this->state_.config.sensor_type),
            this->cal_sig_min_mv_ == UINT32_MAX ? 0 : this->cal_sig_min_mv_, this->cal_sig_max_mv_, edge_count,
            t > 0 ? edge_count * 1000.0f / t : 0.0f, edges.c_str());
   this->calibration_json_ = buf;
@@ -994,6 +1013,7 @@ void FeederComponent::dump_config() {
   LOG_PIN("  IN2: ", this->in2_);
   LOG_PIN("  SW3V3: ", this->enable_);
   LOG_PIN("  GAINSEL: ", this->gainsel_);
+  LOG_PIN("  IMODE: ", this->imode_);
   LOG_PIN("  nFAULT: ", this->fault_);
   LOG_PIN("  Switch: ", this->switch_);
   LOG_PIN("  Button: ", this->button_);

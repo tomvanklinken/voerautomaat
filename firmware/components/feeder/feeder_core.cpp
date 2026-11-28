@@ -913,6 +913,10 @@ std::string apply_config_json(const std::string &json, FeederConfig &config) {
       if (!g.has_value())
         return bad();
       c.gain = *g;
+    } else if (k == "current_limit") {
+      if (v.type != JsonValue::Type::BOOL)
+        return bad();
+      c.current_limit = v.boolean;
     } else if (k == "motor_vbat_min_cell_mv") {
       if (!num(800, 1400))
         return bad();
@@ -931,14 +935,14 @@ std::string config_to_json(const FeederConfig &c) {
                 "{\"pwm\":%u,\"ramp_ms\":%u,\"edges_per_portion\":%u,\"timeout_ms\":%u,\"edge_stall_ms\":%u,"
                 "\"timed_portion_ms\":%u,\"stall_ma\":%u,\"stall_ms\":%u,\"reverse_on_stall\":%s,\"reverse_ms\":%u,"
                 "\"max_retries\":%u,\"switch_active_low\":%s,\"debounce_us\":%u,\"sensor_type\":\"%s\","
-                "\"com_to_vcc\":%s,\"stop_on_leave\":%s,\"run_on_ms\":%u,\"sensor_blank_ms\":%u,\"max_portions_per_day\":%u,\"gain\":\"%s\",\"motor_vbat_min_cell_mv\":%u}",
+                "\"com_to_vcc\":%s,\"stop_on_leave\":%s,\"run_on_ms\":%u,\"sensor_blank_ms\":%u,\"max_portions_per_day\":%u,\"gain\":\"%s\",\"current_limit\":%s,\"motor_vbat_min_cell_mv\":%u}",
                 c.pwm_permille / 10u, c.ramp_ms, c.edges_per_portion, static_cast<unsigned>(c.portion_timeout_ms),
                 c.edge_stall_ms, static_cast<unsigned>(c.timed_portion_ms), c.stall_ma, c.stall_ms,
                 c.reverse_on_stall ? "true" : "false", c.reverse_ms, c.max_retries,
                 c.switch_active_low ? "true" : "false", static_cast<unsigned>(c.debounce_us),
                 sensor_type_name(c.sensor_type), c.com_to_vcc ? "true" : "false", c.stop_on_leave ? "true" : "false",
                 c.run_on_ms, c.sensor_blank_ms, c.max_portions_per_day,
-                gain_name(c.gain), c.motor_vbat_min_cell_mv);
+                gain_name(c.gain), c.current_limit ? "true" : "false", c.motor_vbat_min_cell_mv);
   return buf;
 }
 

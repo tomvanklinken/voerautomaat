@@ -33,7 +33,7 @@ Bron: ESP32-C6-MINI-1 datasheet v1.5, tabel 3-1 (p.10-11)
 | 21 | NC | niet aangesloten (NC-markering) |
 | 22 | IO8 (strap, moet 1 voor download) | LED_N |
 | 23 | IO9 (strap BOOT, interne pull-up) | BOOT |
-| 24 | IO18 (pull-up tijdens reset) | AUX1 |
+| 24 | IO18 (pull-up tijdens reset) | IMODE |
 | 25 | IO19 (pull-up tijdens reset) | SENS_BIAS |
 | 26 | IO20 (pull-up tijdens reset) | NFAULT |
 | 27 | IO21 (pull-up tijdens reset) | SENS_DRIVE |
@@ -84,23 +84,23 @@ Bron: DRV8213 SLVSGV9, tabel 6-1 (p.3-4)
 | 12 | IN2 (200k pull-down intern) | MOT_IN2 |
 | 13 | IN1 (200k pull-down intern) | MOT_IN1 |
 | 14 | GAINSEL tri-level | GAINSEL |
-| 15 | IMODE tri-level | SW3V3 |
+| 15 | IMODE tri-level | IMODE |
 | 16 | VREF <= min(3,3 V, VM-1,25 V) | VREF |
 | 17 | thermal pad naar GND | GND |
 
-## U2 TPS7A2533DRVR
+## U2 TPS7A2633DRVR
 
-Bron: TPS7A25 SBVS372C, tabel 5-1 (p.3), vaste versie
+Bron: TPS7A26 (TI), pin functions p.3, vaste versie
 
 | Pin | Datasheet | Net |
 |---|---|---|
 | 1 | OUT, COUT 1-100 uF | +3V3 |
-| 2 | NC | niet aangesloten (NC-markering) |
-| 3 | PG open drain (mag open) | niet aangesloten (NC-markering) |
+| 2 | NC (beter thermisch aan GND) | GND |
+| 3 | PG open collector (mag open; beter thermisch aan GND) | GND |
 | 4 | EN (niet zweven) | VSYS |
 | 5 | GND | GND |
 | 6 | IN 2,4-18 V, CIN >= 1 uF | VSYS |
-| 7 | thermal pad naar GND | GND |
+| 7 | thermal pad naar GND of zwevend | GND |
 
 ## U4 USBLC6-2SC6
 
@@ -132,8 +132,6 @@ Bron: SN74LVC1G17 SCES351Y, DBV-pinout (p.3)
 | Net | Aansluitingen |
 |---|---|
 | +3V3 | C5.1, C6.1, C7.1, J5.1, R12.1, R13.1, R14.1, R15.1, R25.1, R27.1, R28.1, TP2.1, U1.3, U2.1 |
-| AUX1 | R29.1, U1.24 |
-| AUX1_C | D8.1, J5.5, R29.2 |
 | BAT_IN | J1.1, Q1.3 |
 | BOOT | R13.2, SW2.1, U1.23 |
 | BTN | C19.1, R26.2, U1.15 |
@@ -143,9 +141,10 @@ Bron: SN74LVC1G17 SCES351Y, DBV-pinout (p.3)
 | CC2 | J6.B5, R9.1 |
 | EN | C13.1, R12.2, SW1.1, U1.8 |
 | GAINSEL | U1.20, U3.14 |
-| GND | #FLG01.1, C1.2, C11.2, C12.2, C13.2, C14.2, C16.2, C17.2, C18.2, C19.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C9.2, D10.2, D3.2, D4.2, D6.2, D7.2, D8.2, D9.2, J1.2, J4.3, J5.2, J6.A1, J6.A12, J6.B1, J6.B12, J6.SH, JP2.1, Q5.2, R1.2, R16.2, R18.2, R19.2, R2.2, R20.2, R6.2, R7.2, R8.2, R9.2, SW1.2, SW2.2, TP3.1, U1.1, U1.11, U1.14, U1.2, U1.36, U1.37, U1.38, U1.39, U1.40, U1.41, U1.42, U1.43, U1.44, U1.45, U1.46, U1.47, U1.48, U1.49, U1.50, U1.51, U1.52, U1.53, U2.5, U2.7, U3.11, U3.17, U3.3, U3.7, U3.9, U4.2, U5.3 |
+| GND | #FLG01.1, C1.2, C11.2, C12.2, C13.2, C14.2, C16.2, C17.2, C18.2, C19.2, C2.2, C3.2, C4.2, C5.2, C6.2, C7.2, C9.2, D10.2, D3.2, D4.2, D6.2, D7.2, D9.2, J1.2, J4.3, J5.2, J6.A1, J6.A12, J6.B1, J6.B12, J6.SH, JP2.1, Q5.2, R1.2, R16.2, R18.2, R19.2, R2.2, R20.2, R6.2, R7.2, R8.2, R9.2, SW1.2, SW2.2, TP3.1, U1.1, U1.11, U1.14, U1.2, U1.36, U1.37, U1.38, U1.39, U1.40, U1.41, U1.42, U1.43, U1.44, U1.45, U1.46, U1.47, U1.48, U1.49, U1.50, U1.51, U1.52, U1.53, U2.2, U2.3, U2.5, U2.7, U3.11, U3.17, U3.3, U3.7, U3.9, U4.2, U5.3 |
 | I2C_SCL | D10.1, J5.4, R28.2, U1.29 |
 | I2C_SDA | D9.1, J5.3, R27.2, U1.28 |
+| IMODE | R30.2, U1.24, U3.15 |
 | IPROPI | C14.1, R16.1, TP6.1, U1.5, U3.1 |
 | LED_A | D2.2, R15.2 |
 | LED_N | D2.1, R14.2, U1.22 |
@@ -159,11 +158,11 @@ Bron: SN74LVC1G17 SCES351Y, DBV-pinout (p.3)
 | SENS_DRIVE | JP1.1, R22.1, U1.27 |
 | SENS_EDGE | U1.30, U5.4 |
 | SENS_SIG | C17.1, R24.2, U1.10, U5.2 |
-| SW3V3 | #FLG05.1, C16.1, C18.1, D5.2, JP2.3, Q5.1, R17.1, R21.2, R7.1, TP5.1, U1.19, U3.15, U3.2, U5.5 |
+| SW3V3 | #FLG05.1, C16.1, C18.1, D5.2, JP2.3, Q5.1, R17.1, R21.2, R30.1, R7.1, TP5.1, U1.19, U3.2, U5.5 |
 | S_COM | J3.3, JP2.2 |
 | S_DRIVE_C | D3.1, J3.1, JP1.2, R22.2 |
 | S_SIG_C | D4.1, J3.2, R23.2, R24.1 |
-| UART_TX | J5.6, TP1.1, U1.31 |
+| UART_TX | J5.5, TP1.1, U1.31 |
 | USB_DN | R11.2, U1.17 |
 | USB_DN_C | J6.A7, J6.B7, R11.1, U4.3, U4.4 |
 | USB_DP | R10.2, U1.18 |

@@ -48,8 +48,12 @@ Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C
   crasht de ESP, dan is VCC 0 en zijn de uitgangen Hi-Z. Daarbovenop 100 kΩ pull-downs op IN1/IN2.
 - **Meetbereik:** GAINSEL (tri-level) op GPIO15, RIPROPI = 3,6 kΩ, VREF = 1,18 V (deler op `SW3V3`).
   Volle schaal op de ADC (1,1 V): 1,49 A (Low), 291 mA (Hi-Z), 62 mA (High). GAINSEL wijzigt ook de
-  OCP-grens (4 A / 0,8 A / 0,16 A). Stroomregeling altijd aan (IMODE = `SW3V3`): ITRIP 1,60 A /
-  312 mA / 67 mA. Hardware-stalldetectie uit (nSTALL aan GND); vastlopen detecteert de firmware.
+  OCP-grens (4 A / 0,8 A / 0,16 A). Stroomregeling via IMODE op GPIO18 (10 kΩ pull-up naar `SW3V3`:
+  zwevende pin = regeling aan, de veilige standaard); de firmware-instelling `current_limit` kan hem
+  uitzetten. Met regeling aan is ITRIP 1,60 A / 312 mA / 67 mA, gelijk aan de bovenkant van het
+  meetbereik; een motor met een hoge aanloopstroom in een laag bereik kan dan met `current_limit: off`
+  draaien (alleen de OCP-grens geldt). De firmware zet GAINSEL en IMODE vóór `SW3V3` aan gaat en
+  verandert ze niet tijdens het lopen (de datasheet zegt niet of ze gelatcht of live zijn). Hardware-stalldetectie uit (nSTALL aan GND); vastlopen detecteert de firmware.
   VREF is laag gekozen omdat VREF ≤ VM − 1,25 V moet blijven bij 3 lege cellen.
 
 ### 2.3 Voeding
@@ -57,12 +61,14 @@ Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C
 ```
 BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
                                                 ├─ Q4 P-FET (alleen wakker) ─ deler 100k/47k ─ ADC
-                                                └─ Q2 P-FET (gate = VBUS) ─┬─ VSYS ─ TPS7A2533 ─ 3V3
+                                                └─ Q2 P-FET (gate = VBUS) ─┬─ VSYS ─ TPS7A2633 ─ 3V3
                                      USB-C VBUS ─ S1M ─────────────────────┘
 ```
 
-- **LDO: TPS7A2533DRVR** (C2867820, WSON-6): VIN 2,4–18 V, Iq 2/4,5 µA, dropout 120/180 mV bij
-  150 mA. Een buck levert hier niets op: het verbruik zit in de slaapstroom en de motor.
+- **LDO: TPS7A2633DRVR** (C2876256, WSON-6, 1477 op voorraad): 500 mA, stroomgrens ≥ 525 mA,
+  VIN 2,4–18 V, Iq 2/4,5 µA, dropout 92/145 mV bij 100 mA en 355/590 mV bij 500 mA. De TPS7A2533
+  (300 mA, grens ≥ 325 mA) viel af: de module vraagt ≥ 0,5 A en TX-pieken tot 382 mA. Wifi-zendvermogen
+  is een instelling (`wifi_output_power`, standaard 17 dBm). Een buck levert hier niets op: het verbruik zit in de slaapstroom en de motor.
 - **Q2 vervangt de Schottky aan de batterijkant.** Zonder USB trekt 100 kΩ de gate naar GND en
   staat Q2 volledig aan (~0,01 V verlies). Met USB staat de gate op 5 V en is Q2 uit; de body-diode
   laat stroom alleen van de batterij naar VSYS toe, dus **USB laadt de batterijen nooit**.
@@ -75,7 +81,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
   batterijbewaking tijdens het lopen (PWM omlaag, anders stoppen met `batterij_zwak`), geen wifi
   tijdens het lopen, en als vangnet brownout-reset op 2,51 V waarbij de motor gegarandeerd stopt en
   de RTC-tijd blijft staan. Zie `docs/power-budget.md` §3.
-- Bulk: 100 µF (MLCC, 10 V) op VM bij de driver, 10 µF op VSYS, 47 + 22 µF op 3V3 (TPS7A25:
+- Bulk: 100 µF (MLCC, 10 V) op VM bij de driver, 10 µF op VSYS, 47 + 22 µF op 3V3 (TPS7A26:
   COUT ≤ 100 µF). Geen elco's: die lekken µA's.
 - Werkt ook op 4× NiMH of alleen USB (zonder motor).
 
@@ -115,7 +121,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 | 15 | Driver GAINSEL | tri-level: laag / hoog / ingang = Hi-Z |
 | 16 | UART0 TX (logs) | testpad en header J5 |
 | 17 | Rotatiesensor flanken | uitgang Schmitt-trigger U5, interrupt; RX van UART0 vervalt |
-| 18 | AUX1 op header | 330 Ω serie + ESD; interne pull-up tijdens reset |
+| 18 | Driver IMODE | 10 kΩ pull-up naar `SW3V3`; zwevend = stroomregeling aan, laag = uit |
 | 19 | Rotatiesensor bias | 47 kΩ naar SIGNAL: hoog = pull-up, laag = pull-down, zwevend = uit |
 | 20 | Driver nFAULT | 10 kΩ pull-up naar `SW3V3` |
 | 21 | Rotatiesensor DRIVE | 180 Ω (IR-LED), JP1 overbrugt; alleen aan als de motor loopt |
@@ -131,7 +137,7 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
 | J2 | Motor | B2B-XH-A (C158012) | OUT1 | OUT2 | |
 | J3 | Rotatiesensor | B3B-XH-A (C144394) | DRIVE | SIGNAL | COM (GND, of `SW3V3` via JP2) |
 | J4 | Knop extra voeren | B3B-XH-A (C144394) | knopvoeding (≈3,0 V, alleen wakker) | knop | GND |
-| J5 | Uitbreiding | 1×6 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, AUX1, TXD0 |
+| J5 | Uitbreiding | 1×5 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, TXD0 |
 
 - J3 per automaat: kat = microswitch tussen SIGNAL en COM; vis = IR-spleetsensor, groen (TX) =
   DRIVE, bruin (RX) = SIGNAL, zwart = COM. Of COM bij de vis de kathode/emitter (GND) of de
@@ -150,7 +156,7 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
     analyse.
   - Batterij op **DRIVE** van J3: via 180 Ω tot ~18 mA in de klemdiode van GPIO21; dat kan de 3V3-rail
     niet afvoeren. **Niet overleefbaar gegarandeerd.** Bescherming is alleen mechanisch (XH-2 vs XH-3).
-  - Uitbreidingsheader: alleen ESD-bescherming en 330 Ω op AUX; bedoeld voor 3,3 V-modules.
+  - Uitbreidingsheader: alleen ESD-bescherming op I2C; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
 - 2 lagen, 1,6 mm, doel ≤ 45 × 55 mm, 4× M3-gat. Antenne aan de bordrand, geen koper eronder.
 

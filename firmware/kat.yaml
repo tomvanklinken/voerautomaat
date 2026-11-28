@@ -18,6 +18,8 @@ substitutions:
   stall_ma: "800"
   gain: low
   max_portions_per_day: "10"
+  current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
+  wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
 
 packages:
   common: !include common/feeder.yaml

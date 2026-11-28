@@ -75,6 +75,7 @@ class FeederComponent : public Component {
     led_ = led;
   }
   // Rotation sensor: Schmitt-trigger output (edges), DRIVE and 47 kΩ bias pins.
+  void set_imode_pin(InternalGPIOPin *imode) { imode_ = imode; }
   void set_sensor_pins(InternalGPIOPin *edge, InternalGPIOPin *drive, InternalGPIOPin *bias) {
     switch_ = edge;
     drive_ = drive;
@@ -138,6 +139,7 @@ class FeederComponent : public Component {
   void motor_hw_init_();
   void motor_drive_(feeder_core::Drive drive, uint16_t duty_permille);
   void set_gain_(feeder_core::Gain gain);
+  void set_current_limit_(bool on);
   void power_aux_(bool on);
   bool adc_init_();
   uint32_t read_mv_(adc_channel_t channel, adc_cali_handle_t cali);
@@ -180,6 +182,8 @@ class FeederComponent : public Component {
   InternalGPIOPin *fault_{nullptr};
   InternalGPIOPin *switch_{nullptr};  // Schmitt-trigger output of the rotation sensor
   InternalGPIOPin *drive_{nullptr};
+  InternalGPIOPin *imode_{nullptr};
+  bool active_current_limit_{true};
   InternalGPIOPin *bias_{nullptr};
   uint8_t signal_gpio_{5};
   InternalGPIOPin *button_{nullptr};

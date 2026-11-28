@@ -800,6 +800,21 @@ TEST(config_sensor_keys) {
   CHECK(!apply_config_json("{\"sensor_type\":\"laser\"}", c).empty());
 }
 
+TEST(config_current_limit) {
+  FeederConfig c;
+  CHECK(c.current_limit);  // default: driver current regulation on
+  CHECK_STR(apply_config_json("{\"current_limit\":false}", c), "");
+  CHECK(!c.current_limit);
+  CHECK(config_to_json(c).find("\"current_limit\":false") != std::string::npos);
+  FeederConfig d;
+  CHECK_STR(apply_config_json(config_to_json(c), d), "");
+  CHECK(!d.current_limit);
+  CHECK(!apply_config_json("{\"current_limit\":\"off\"}", d).empty());
+  CHECK(!apply_config_json("{\"current_limit\":0}", d).empty());
+  CHECK(!d.current_limit);  // unchanged after an error
+  CHECK_STR(validate_payload(Topic::CONFIG, "{\"current_limit\":true}", AMS), "");
+}
+
 TEST(result_names) {
   CHECK_STR(result_name(PortionResult::NO_ROTATION), "geen_rotatie");
   CHECK_STR(result_name(PortionResult::STALLED), "vastgelopen");

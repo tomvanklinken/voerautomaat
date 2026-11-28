@@ -131,24 +131,6 @@
 			(pin input line
 				(at -10.16 -1.2699999999999996 0)
 				(length 2.54)
-				(name "SMODE"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "11"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin input line
-				(at -10.16 -3.8100000000000005 0)
-				(length 2.54)
 				(name "VREF"
 					(effects
 						(font
@@ -164,26 +146,8 @@
 					)
 				)
 			)
-			(pin passive line
-				(at -10.16 -6.350000000000001 0)
-				(length 2.54)
-				(name "nSTALL"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "3"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
 			(pin output line
-				(at -10.16 -8.89 0)
+				(at -10.16 -3.8100000000000005 0)
 				(length 2.54)
 				(name "TINRUSH"
 					(effects
@@ -308,8 +272,44 @@
 					)
 				)
 			)
-			(pin power_in line
+			(pin input line
+				(at -5.08 -13.969999999999999 90)
+				(length 2.54)
+				(name "SMODE"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "11"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
 				(at -2.54 -13.969999999999999 90)
+				(length 2.54)
+				(name "nSTALL"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at 0.0 -13.969999999999999 90)
 				(length 2.54)
 				(name "GND"
 					(effects
@@ -327,7 +327,7 @@
 				)
 			)
 			(pin power_in line
-				(at 0.0 -13.969999999999999 90)
+				(at 2.54 -13.969999999999999 90)
 				(length 2.54)
 				(name "PGND"
 					(effects
@@ -345,7 +345,7 @@
 				)
 			)
 			(pin passive line
-				(at 2.54 -13.969999999999999 90)
+				(at 5.08 -13.969999999999999 90)
 				(length 2.54)
 				(name "EP"
 					(effects
@@ -364,7 +364,7 @@
 			)
 		)
 	)
-	(symbol "TPS7A2533DRV"
+	(symbol "TPS7A2633DRV"
 		(pin_names
 			(offset 1.016)
 		)
@@ -379,7 +379,7 @@
 				)
 			)
 		)
-		(property "Value" "TPS7A2533DRVR"
+		(property "Value" "TPS7A2633DRVR"
 			(at 0 -10.16 0)
 			(effects
 				(font
@@ -396,7 +396,7 @@
 				hide
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps7a25.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps7a26.pdf"
 			(at 0 0 0)
 			(effects
 				(font
@@ -405,7 +405,7 @@
 				hide
 			)
 		)
-		(symbol "TPS7A2533DRV_0_1"
+		(symbol "TPS7A2633DRV_0_1"
 			(rectangle
 				(start -6.35 5.08)
 				(end 6.35 -5.08)
@@ -418,7 +418,7 @@
 				)
 			)
 		)
-		(symbol "TPS7A2533DRV_1_1"
+		(symbol "TPS7A2633DRV_1_1"
 			(pin power_in line
 				(at -8.89 2.54 0)
 				(length 2.54)
@@ -455,7 +455,7 @@
 					)
 				)
 			)
-			(pin no_connect line
+			(pin passive line
 				(at -8.89 -2.54 0)
 				(length 2.54)
 				(name "NC"
@@ -491,7 +491,7 @@
 					)
 				)
 			)
-			(pin open_collector line
+			(pin passive line
 				(at 8.89 0.0 180)
 				(length 2.54)
 				(name "PG"

@@ -14,7 +14,7 @@ voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ la
 |---|---|---|---|---|
 | ESP32-C6-MINI-1 deep sleep | 3V3 | 7 | **ONBEKEND** | module p.28 tabel 6-8, alleen typ |
 | idem, extra voor 32 kHz-kristal | 3V3 | 1 | **ONBEKEND** | IDF `system_time.rst` "by 1 µA" |
-| TPS7A2533 IGND (IOUT ≈ 10 µA) | VSYS | 2 | 4,5 | TI p.6 (bij 0 mA; bij 1 mA al 15 µA typ — tussenwaarde niet gegeven) |
+| TPS7A2633 IGND (IOUT ≈ 10 µA) | VSYS | 2 | 4,5 | TI TPS7A26 p.5 (bij 0 mA; bij 1 mA al 15 µA typ — tussenwaarde niet gegeven) |
 | DRV8213 VM-slaapstroom, VCC = 0 | VBAT | 0,01 | 0,02 | TI p.6 gemeten met VCC = 3,3 V in sleep; met VCC = 0 **niet gespecificeerd** |
 | DRV8213 VCC | `SW3V3` = 0 V | 0 | 0 | uitgeschakeld |
 | P-FET batterijdeler (Q4) uit | VBAT | ~0 | 1 | IDSS ≤ 1 µA, gespecificeerd bij −30 V; bij 6,6 V veel minder, getal **niet gegeven** |
@@ -30,7 +30,7 @@ voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ la
 | COM via JP2 | — | 0 | 0 | GND of `SW3V3` (= 0 V in slaap), nooit de permanente 3V3 |
 | SN74LVC1G17 | `SW3V3` = 0 V | 0 | 0 | ongevoed; ingang op ~0 V, Ioff alleen bij spanning op de pin |
 | IN1/IN2 100 kΩ pull-down | — | 0 | 0 | pinnen laag |
-| GAINSEL, nFAULT, IMODE, VREF-deler | `SW3V3` | 0 | 0 | uitgeschakeld |
+| GAINSEL, nFAULT, VREF-deler, IMODE-pull-up 10 kΩ | `SW3V3` | 0 | 0 | uitgeschakeld; GPIO18 zwevend in slaap |
 | Status-LED + 10 kΩ pull-up GPIO8 | 3V3 | 0 | 0 | pin zweeft hoog, LED uit |
 | BOOT 10 kΩ, EN 10 kΩ + 1 µF | 3V3 | 0 | ~0 | lekstroom C |
 | I2C 4,7 kΩ pull-ups | 3V3 | 0 | 0 | zolang een aangesloten module de lijn niet laag houdt |
@@ -51,7 +51,7 @@ Aandachtspunten die het budget kunnen breken (alle firmware of montage):
 
 ## 2. Batterij-afsnijspanning
 
-Pad: batterij → Q1 (ompool, AO3401A) → Q2 (vermogenspad, AO3401A) → VSYS → TPS7A2533 → 3V3.
+Pad: batterij → Q1 (ompool, AO3401A) → Q2 (vermogenspad, AO3401A) → VSYS → TPS7A2633 → 3V3.
 ESP32-C6 heeft ≥ 3,0 V nodig (module tabel 6-2).
 
 Bij 100 mA (wifi-sessie, gemiddeld):
@@ -59,21 +59,29 @@ Bij 100 mA (wifi-sessie, gemiddeld):
 | Post | Typ | Worst case (datasheet-max) |
 |---|---|---|
 | ESP minimaal | 3,000 V | 3,000 V |
-| LDO-dropout @ 100 mA (lineair tussen 50 en 150 mA) | 0,092 V | 0,143 V |
+| LDO-dropout @ 100 mA (TPS7A26 p.5, direct opgegeven) | 0,092 V | 0,145 V |
 | Q1 + Q2 @ VGS ≈ −3,1 V (spec bij −2,5 V gebruikt) | 0,012 V | 0,017 V |
 | Connector + koper (aanname) | 0,005 V | 0,010 V |
 | **Batterij minimaal** | **3,11 V** | **3,17 V** |
 
-**Bereikte grens: 3,17 V worst case, 3,11 V typisch, bij 100 mA.** Op 3 cellen is dat
+**Bereikte grens: 3,17 V worst case (3,172 V), 3,11 V typisch, bij 100 mA.** Op 3 cellen is dat
 1,06 V/cel (eis: 3,2 V = 1,07 V/cel). Op 4 cellen 0,79 V/cel; daar is de batterij leeg voordat de
 elektronica het opgeeft.
 
 Kanttekeningen:
 
-- Wifi-TX-pieken liggen boven 100 mA (300 mA → dropout tot 340 mV). Die pieken duren kort en
-  worden opgevangen door 47 + 22 µF op 3V3; brownout staat op 2,51 V (IDF-standaard). Bij een
-  batterij rond 3,2 V kan een piek de 3V3 kort onder 3,0 V trekken: buiten de spec van de module,
-  boven de brownoutgrens. Niet gemeten.
+- Wifi-TX-pieken: module tabel 6-4 geeft 382 mA (802.11b @ 20,5 dBm), 316 mA (11g @ 19 dBm),
+  295 mA (11n @ 18 dBm), 251 mA (11ax @ 15,5 dBm), bij 100 % duty. De TPS7A2633 levert 500 mA met
+  een stroomgrens van minimaal 525 mA, dus ook de 382 mA-piek valt binnen zijn garantie (73 % van de
+  minimale grens). De TPS7A2533 (grens ≥ 325 mA) haalde dat niet en is daarom vervangen.
+- Bij 382 mA is de dropout (lineair tussen 250 en 500 mA) ≈ 0,27 V typ / 0,44 V max, plus 2 × 85 mΩ
+  × 0,38 A = 0,065 V voor de FET's: voor 3,0 V aan de module tijdens zo'n piek moet de batterij
+  (onder die last) ≥ **3,53 V worst case / 3,34 V typisch** zijn. Tussen 3,17 V en 3,53 V hangt het
+  van de 47 + 22 µF op 3V3 en de korte duur van de pieken af; brownout staat op 2,51 V. Niet gemeten.
+- Daarom is het zendvermogen een instelling (`wifi: output_power`, standaard **17 dBm**). De
+  datasheet geeft geen stroom-tegen-vermogen-curve, alleen de waarden hierboven bij het maximale
+  vermogen per modus; de stroom bij 17 dBm is dus **te meten**. Aanname: lager vermogen geeft een
+  lagere piek.
 - De firmware rekent met **per-cel**-drempels (`cells` = 3 of 4): lage batterij en "OTA toegestaan"
   zijn per cel ingesteld, zie `firmware/common/feeder.yaml`.
 
@@ -82,7 +90,7 @@ Kanttekeningen:
 Het plan gebruikte een Schottky aan de batterijkant zodat de motor de buffer van de ESP niet kan
 leegtrekken. Die diode kost ~0,3 V en is vervallen. Wat er nu voor in de plaats komt:
 
-1. **Stroombegrenzing in de driver**: IMODE hoog, ITRIP = 1,60 A / 312 mA / 67 mA per GAINSEL-stand.
+1. **Stroombegrenzing in de driver** (`current_limit`, standaard aan): ITRIP = 1,60 A / 312 mA / 67 mA per GAINSEL-stand.
 2. **Zachte aanloop** (PWM-ramp, instelbaar).
 3. **Batterijbewaking tijdens het lopen**: de batterijdeler is nu laagohmig (100 k/47 k, τ ≈ 0,3 ms
    met 10 nF) en wordt tijdens de voersequentie snel bemonsterd. Zakt VBAT onder `motor_vbat_min`

@@ -40,6 +40,11 @@ wifi:
   fast_connect: true
   reboot_timeout: 0s
   power_save_mode: light
+  # TX power cap. Module datasheet table 6-4: TX peak 382 mA at 20.5 dBm (802.11b), 316 mA at
+  # 19 dBm (11g), 295 mA at 18 dBm (11n). No current-versus-power curve is given, so the current
+  # at this setting is to be measured; it is below the 382 mA worst case at full power, which
+  # itself is inside the TPS7A2633 rating (500 mA, current limit >= 525 mA).
+  output_power: ${wifi_output_power}
 
 mqtt:
   broker: !secret mqtt_broker
@@ -88,6 +93,7 @@ feeder:
     in2: GPIO7
     enable: GPIO14         # SW3V3: driver VCC, sensor bias, dividers
     gainsel: GPIO15
+    imode: GPIO18          # DRV8213 IMODE: floating = regulation on (10k pull-up), low = off
     led:
       number: GPIO8
       inverted: true
@@ -126,6 +132,7 @@ feeder:
     switch_active_low: true
     max_portions_per_day: ${max_portions_per_day}
     gain: ${gain}
+    current_limit: ${current_limit}
     motor_vbat_min_cell_mv: 1000
   battery:
     empty_cell_mv: ${battery_empty_cell_mv}
