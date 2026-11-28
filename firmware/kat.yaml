@@ -1,0 +1,23 @@
+# Cat feeder: 3 C cells, microswitch on the drum, several feeds per day.
+substitutions:
+  device_name: kat
+  friendly_name: Voerautomaat kat
+  timezone: "CET-1CEST,M3.5.0,M10.5.0/3"
+  cells: "3"
+  battery_empty_cell_mv: "1060"   # ESP cut-off 3.17 V on 3 cells (docs/power-budget.md §2)
+  default_schedule: "07:00,2;12:30,1;18:00,2;22:30,1"
+  sensor_type: switch
+  com_to_vcc: "false"
+  edges_per_portion: "1"
+  stop_on_leave: "false"
+  run_on_ms: "0"
+  sensor_blank_ms: "300"
+  debounce_us: "20000"
+  timeout_ms: "8000"
+  pwm: "80"
+  stall_ma: "800"
+  gain: low
+  max_portions_per_day: "10"
+
+packages:
+  common: !include common/feeder.yaml
