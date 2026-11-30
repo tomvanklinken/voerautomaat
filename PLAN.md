@@ -129,35 +129,50 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 
 ### 2.6 Connectoren en bord
 
-Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord plug-and-play is.
-Besloten 2026-11-30 (Tom: "Ja, JLCPCB soldeert"): JLCPCB soldeert de vier XH-headers J1–J4 mee;
-ze staan in `hardware/fab/voerautomaat-bom.csv` en `voerautomaat-cpl.csv`.
+Externe aansluitingen J1–J4: **vaste schroefklemmen Kefa KF350-3.5** (3,5 mm, THT, draad van de
+zijkant), aan de printrand met de draadopening naar buiten. Zo verloopt de keuze (alle 2026-11-30):
 
-| Ref | Functie | Type | Pin 1 | Pin 2 | Pin 3 |
+1. Eerst JST-XH 2,5 mm (plug-and-play); Tom: "Ja, JLCPCB soldeert" (THT laten meesolderen).
+2. Daarna schroefklemmen, liefst afneembaar. Tom: "ik wil eigenlijk schroefterminals hebben ipv
+   JST bedenk ik mij. liefst zelfs die mooie afneembare. maakt mijn leven met ombouwen veel
+   makkelijker", later "niet afneembaar is op zich ook prima", en bij de keuze staand of liggend
+   afneembaar 3,5 mm: "Liggend, 3,5 mm" (KF2EDGR-3.5 met losse stekkers KF2EDGK-3.5).
+3. Uiteindelijk **vast**: JLCPCB kan de losse stekkers niet in dezelfde order leveren ("cannot be
+   shipped separately"), en alles in één JLCPCB-order is voor Tom "dan wel een eis". Tom koos
+   "Vaste klemmen"; 3,5 mm op advies, door Tom aanvaard. Het meesolderen (punt 1) geldt ook voor
+   de schroefklemmen.
+
+| Ref | Functie | Type | Klem 1 | Klem 2 | Klem 3 |
 |---|---|---|---|---|---|
-| J1 | Batterij | B2B-XH-A (C158012) | BAT+ | GND | |
-| J2 | Motor | B2B-XH-A (C158012) | OUT1 | OUT2 | |
-| J3 | Rotatiesensor | B3B-XH-A (C144394) | DRIVE | SIGNAL | COM (GND, of `SW3V3` via JP2) |
-| J4 | Knop extra voeren | B3B-XH-A (C144394) | knopvoeding (≈3,0 V, alleen wakker) | knop | GND |
+| J1 | Batterij | KF350-3.5-2P (C474892) | BAT+ (`+`) | GND (`-`) | |
+| J2 | Motor | KF350-3.5-2P (C474892) | OUT1 (`M1`) | OUT2 (`M2`) | |
+| J3 | Rotatiesensor | KF350-3.5-3P (C474893) | DRIVE (`DRV`) | SIGNAL (`SIG`) | COM (`COM`: GND, of `SW3V3` via JP2) |
+| J4 | Knop extra voeren | KF350-3.5-3P (C474893) | knopvoeding (`V+`, ≈3,0 V, alleen wakker) | knop (`IN`) | GND (`GND`) |
 | J5 | Uitbreiding | 1×5 2,54 mm pinheader (niet gemonteerd) | 3V3 | GND | SDA, SCL, TXD0 |
+
+Klem (Kefa-tekening KF350-3.50 rev. A): gat 1,0 +0,1 mm, pen Ø 0,8, 6,9 mm diep, 8,8 mm hoog,
+penrij 3,4 mm van de draadopening; AWG 24–18, strippen 4,5–5 mm, schroef M2 (max. 0,2 N·m).
+Pinnummering, elektrische pinout en firmware zijn ongewijzigd ten opzichte van de XH-versie.
 
 - J3 per automaat: kat = microswitch tussen SIGNAL en COM; vis = IR-spleetsensor, groen (TX) =
   DRIVE, bruin (RX) = SIGNAL, zwart = COM. Of COM bij de vis de kathode/emitter (GND) of de
   anode/collector is, is **niet gemeten**; JP2 staat standaard op GND.
 - J4 blijft een eenvoudige ingang (zelfde pinout als J3 kost een extra GPIO en onderdelen).
-- **Verkeerd insteken:**
-  - Batterij in de motorconnector: de body-diodes van de H-brug voeden VM (Vbat − ~1,4 V) en het bord
-    start; niets brandt door (stroom = verbruik van het bord). Stuurt de firmware de brug dan aan in
-    tegenfase, dan grijpt de OCP van de driver in (auto-retry). Overleefbaar volgens analyse, niet
-    getest. **Niet overleefbaar gegarandeerd** als er tegelijk een tweede pakket op J1 zit.
-  - Motor in de batterijconnector: er is geen bron, het bord blijft uit; een teruggedraaide motor
-    wordt door Q1 tegengehouden. Overleefbaar.
-  - Batterij (≤ 6,6 V) op SIGNAL van J3 of de knop van J4: via 100 kΩ (≤ 27 µA) plus via de 47 kΩ
-    bias (≤ 57 µA) in de klemdiodes; samen < 100 µA, wat de overshoot-pulldown van de LDO wegtrekt.
-    Knopvoeding via BAT54 (sper). ESD-diode CESD7V0D5 (VRWM 7 V) geleidt niet. Overleefbaar volgens
-    analyse.
-  - Batterij op **DRIVE** van J3: via 180 Ω tot ~18 mA in de klemdiode van GPIO21; dat kan de 3V3-rail
-    niet afvoeren. **Niet overleefbaar gegarandeerd.** Bescherming is alleen mechanisch (XH-2 vs XH-3).
+- **Verkeerd aansluiten** (elke draad apart, batterij ≤ 6,6 V als enige bron; tabel in de README):
+  - Batterij omgekeerd op J1: Q1 spert. Overleefbaar.
+  - Batterij op de motorklem, beide richtingen: de body-diodes van de H-brug voeden VM
+    (Vbat − ~1,4 V) en het bord start. Overleefbaar volgens analyse; **niet gegarandeerd** als er
+    tegelijk een pakket op J1 zit.
+  - Motor op J1: geen bron. Overleefbaar.
+  - BAT+ op SIGNAL (J3) of de knop (J4): via 100 kΩ (≤ 27 µA) plus de 47 kΩ-bias (≤ 57 µA) in de
+    klemdiodes, samen < 100 µA. BAT+ op de knopvoeding: BAT54 spert. Overleefbaar.
+  - BAT+ op **DRIVE** (J3): via 180 Ω tot ~18 mA in de klemdiode van GPIO21; dat kan de 3V3-rail
+    niet afvoeren. **Niet gegarandeerd overleefbaar.**
+  - BAT+ op **COM** (J3) of op een **GND**-klem met BAT− op GND: kortsluiting van de batterij (via
+    JP2 of het GND-vlak). **Niet overleefbaar** voor JP2/draden/cellen.
+  - Batterij omgekeerd over sensorklemmen: ESD-diodes in doorlaat, op DRIVE via 180 Ω ~30 mA.
+    **Niet gegarandeerd** voor DRIVE.
+  - Een andere pinvolgorde helpt niet: bij losse draden kan elke draad elke klem bereiken.
   - Uitbreidingsheader: alleen ESD-bescherming op I2C; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
 - **4 lagen**, 1,6 mm, **45 × 55 mm** (maximum van de eigenaar), 4× M3-gat (H1–H3 in de hoeken,
@@ -173,8 +188,9 @@ ze staan in `hardware/fab/voerautomaat-bom.csv` en `voerautomaat-cpl.csv`.
   5,8 mm diep). Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25 (antenne aan de rand,
   ≥ 15 mm vrij naast de antenne, geen print eronder); de KiCad-footprint draagt daarnaast een
   keep-out (geen koper, geen onderdelen, alle vier lagen) van exact die afmeting (±21,6 mm).
-- Alle SMD-onderdelen boven (enkelzijdige assemblage), XH-connectoren boven langs de linkerrand
-  (J1 batterij, J2 motor, J4 knop) en de onderrand (J3 sensor), USB-C op de rechterrand.
+- Alle SMD-onderdelen boven (enkelzijdige assemblage), schroefklemmen boven langs de linkerrand
+  (J1 batterij, J2 motor, J4 knop) en de onderrand (J3 sensor), draadopening naar buiten, USB-C op
+  de rechterrand. De klemmen blijven binnen 45 × 55 mm; alleen de draden steken uit.
 - Silkscreen: functienaam en pin 1 / polariteit bij elke connector, jumpers met standaardstand,
   "Voerautomaat v1". Referenties staan op F.Fab (te druk voor silkscreen op 45 × 55 mm).
 - Ontwerpregels: JLCPCB meerlaags (4 lagen), gelezen op 2026-11-30 van
@@ -390,7 +406,7 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
 | Kristal start niet, klok valt terug op de interne RC (procenten drift) | Load-caps volgens Espressif, klokbron als diagnostiek-entiteit, meetpunt in bring-up |
 | Brownout bij motoraanloop op bijna lege cellen | Geen batterij-Schottky meer (3 cellen). Stroomregeling driver, zachte aanloop, snelle VBAT-bewaking in firmware, geen wifi tijdens het lopen. Vangnet: brownout-reset, motor stopt (driver-VCC weg), RTC-tijd blijft, portie niet herhaald, fout gemeld. Niet in hardware gegarandeerd; meten bij bring-up |
 | Inwendige weerstand van een 3-cels pakket onbekend | Meetrun meldt de batterijdip; drempel `motor_vbat_min` per cel instelbaar |
-| Verkeerd ingestoken connector | XH-2 voor batterij/motor, XH-3 voor ingangen; serie-R + ESD op ingangen; analyse in §2.6 |
+| Draad in de verkeerde klem | functie naast elke klem in de silkscreen; serie-R + ESD op ingangen; analyse in §2.6 (BAT+ op DRIVE, COM of GND niet overleefbaar) |
 | Autorouter levert een matige layout | 4 lagen met GND-vlak, plaatsingsregels in het script, nabewerking (vias uit pads), laagplots bekeken, review door Tom vóór bestellen |
 | Wifi weg na batterijwissel: geen klok, dus geen voeding | Oplopende herkansingen, melding in HA via heartbeat, staat in README |
 
@@ -401,7 +417,15 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
 3. Motorgegevens zijn onbekend en worden gemeten met de meetrun van het bord (§3.4). Het ontwerp
    mag er dus niet van afhangen.
 4. NTP: de FortiGate, default gateway van het IoT-VLAN.
+5. (2026-11-30) 4 lagen (Tom: "Ja, 4 lagen"), zie §2.6.
+6. (2026-11-30) JLCPCB soldeert de THT-connectoren mee (Tom: "Ja, JLCPCB soldeert").
+7. (2026-11-30) Schroefklemmen in plaats van JST-XH: eerst afneembaar liggend 3,5 mm ("Liggend,
+   3,5 mm"), daarna vast, omdat de losse stekkers niet in dezelfde JLCPCB-order kunnen ("dat vind
+   ik namelijk dan wel een eis"; "Vaste klemmen"). Kefa KF350-3.5, zie §2.6.
+8. (2026-11-30) Standard PCBA (de ESP32-C6-module is "Standard Only"), via-optie
+   "0.3mm/(0.4/0.45mm)": geen via onder 0,3 mm boor.
 
 Nog open: de beschikbare ruimte voor het bord in beide automaten. Het bord is gemaakt op het
 maximum van 45 × 55 mm dat de eigenaar opgaf; controleer vóór bestellen dat het past, inclusief
-de XH-stekkers aan de linkerrand en ≥ 15 mm vrije ruimte rond de antenne.
+de draden die aan de linker- en onderrand uit de schroefklemmen komen (≥ 10 mm), 8,8 mm
+klemhoogte plus ruimte voor de schroevendraaier, en ≥ 15 mm vrije ruimte rond de antenne.

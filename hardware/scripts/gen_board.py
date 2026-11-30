@@ -74,13 +74,13 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "R2": (15.9, 15.8, 0),
     "D1": (21.7, 13.6, 0),
     # --- Battery in -> Q1 -> C1 -> DRV8213 -> motor: one short loop, top left ---
-    "J1": (4.0, 13.2, 270),
-    "Q1": (9.4, 13.2, 180),
+    "J1": (3.4, 12.7, 270),
+    "Q1": (10.0, 13.2, 180),
     "R1": (8.2, 16.6, 90),
     "C1": (12.6, 17.8, 270),
     "C2": (8.6, 21.6, 90),
     "U3": (12.4, 25.0, 270),
-    "J2": (4.0, 25.6, 270),
+    "J2": (3.4, 24.85, 270),
     "C16": (12.9, 21.6, 0),     # VCC decoupling at the driver
     "R30": (16.2, 24.8, 0),
     "R17": (16.2, 26.4, 0),
@@ -99,7 +99,7 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "C9": (29.0, 30.8, 90),
     "R7": (27.0, 33.7, 0),
     # --- Feed button J4 (left edge) ---
-    "J4": (4.0, 37.0, 270),
+    "J4": (3.4, 36.0, 270),
     "D5": (9.6, 30.4, 0),
     "D6": (9.6, 32.6, 0),
     "D7": (9.6, 34.6, 0),
@@ -107,23 +107,23 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "R26": (14.4, 32.6, 90),
     "C19": (14.8, 35.6, 0),
     # --- Expansion header (not fitted) and I2C ---
-    "J5": (9.0, 39.0, 90),
+    "J5": (10.5, 39.0, 90),
     "R27": (18.0, 35.4, 0),
     "R28": (21.4, 35.4, 0),
     "D9": (24.6, 35.4, 0),
     "D10": (27.8, 35.4, 0),
     # --- Rotation sensor J3 (bottom edge) ---
-    "J3": (10.4, 51.0, 0),
+    "J3": (9.6, 51.6, 0),
     "D3": (10.4, 45.2, 0),
     "D4": (13.6, 45.2, 0),
     "R22": (19.0, 44.9, 0),
-    "JP1": (19.0, 42.6, 0),
+    "JP1": (20.0, 42.6, 0),
     "R23": (22.6, 46.0, 90),
     "R24": (24.2, 46.0, 90),
     "C17": (25.8, 46.0, 90),
-    "U5": (27.0, 51.4, 0),
-    "C18": (30.6, 51.4, 90),
-    "JP2": (21.0, 52.0, 0),
+    "U5": (31.8, 51.4, 0),
+    "C18": (35.2, 51.4, 90),
+    "JP2": (21.6, 52.0, 0),
     # --- USB-C (right edge) ---
     "J6": (41.4, 31.6, 90),
     "U4": (33.2, 31.6, 0),
@@ -136,7 +136,7 @@ PLACEMENT: dict[str, tuple[float, float, float]] = {
     "SW2": (36.0, 41.0, 0),
     "R13": (36.0, 45.4, 0),
     # --- Test points ---
-    "TP1": (22.6, 38.4, 0),
+    "TP1": (22.8, 42.2, 0),
     "TP2": (22.0, 19.5, 0),
     "TP3": (25.0, 19.5, 0),
     "TP4": (24.0, 26.0, 0),
@@ -148,16 +148,26 @@ for i, (hx, hy) in enumerate(HOLES):
 
 # Connector silkscreen: (text, x, y, size, justify) relative to board origin
 SILK_TEXTS = [
-    # Connector function names with pin 1 / polarity, in the free strip above each connector
-    # (left-edge connectors have pin 1 at the top, J3 has pin 1 on the left).
-    ("1:+ BAT", 0.6, 8.6, 1.0, "left"),
-    ("MOTOR", 0.6, 20.65, 1.0, "left"),
-    ("1:V KNOP", 0.6, 32.55, 1.0, "left"),
-    ("1DRV 2SIG 3COM", 7.6, 47.3, 1.0, "left"),
-    ("J5 1:3V3", 7.6, 41.9, 1.0, "left"),
+    # Screw terminals: the function of every terminal right behind it (readable with the wires
+    # in), and a name in the free strip above each terminal block. Left edge: pin 1 at the top;
+    # J3 (bottom edge): pin 1 on the left.
+    ("BAT", 0.6, 8.6, 1.0, "left"),
+    ("+", 7.35, 12.7, 1.0, "left"),
+    ("-", 7.35, 16.2, 1.0, "left"),
+    ("MOTOR", 0.6, 20.6, 1.0, "left"),
+    ("M1", 7.35, 24.85, 1.0, "left"),
+    ("M2", 7.35, 28.35, 1.0, "left"),
+    ("KNOP", 0.6, 32.2, 1.0, "left"),
+    ("V+", 7.35, 36.0, 1.0, "left"),
+    ("IN", 7.35, 39.5, 1.0, "left"),
+    ("GND", 7.35, 43.0, 1.0, "left"),
+    ("DRV", 9.6, 47.0, 1.0, "center"),
+    ("SIG", 13.1, 47.0, 1.0, "center"),
+    ("COM", 16.6, 47.0, 1.0, "center"),
+    ("J5 1:3V3", 10.0, 41.6, 1.0, "left"),
     # Jumpers and their default state
-    ("JP1 open", 7.6, 43.5, 1.0, "left"),
-    ("JP2 1-2=GND", 18.6, 49.0, 1.0, "left"),
+    ("JP1 open", 10.8, 43.2, 1.0, "left"),
+    ("JP2=GND", 19.6, 49.0, 1.0, "left"),  # default: 1-2 closed, COM to GND
     # Buttons, USB, board name
     ("RST", 26.8, 37.2, 1.0, "left"),
     ("BOOT", 34.4, 37.2, 1.0, "left"),
@@ -169,8 +179,11 @@ SILK_TEXTS = [
 # https://jlcpcb.com/capabilities/pcb-capabilities on 2026-11-30 (page shows "(c) 2026 JLCPCB.COM",
 # no update date). Values in mm. The page lists no separate inner-layer track/space; this board
 # has no tracks on the inner layers (In1 GND plane, In2 power pours), so that value is not needed.
+# Vias: JLC's minimum is 0.15/0.25 mm, but the quote's default via option is "0.3mm/(0.4/0.45mm)";
+# anything smaller costs extra (4-wire Kelvin test, TG155; trial upload 2026-11-30). So the
+# rules here allow no via drill under 0.3 mm and no via pad under 0.45 mm.
 JLC = {
-    "min_track": 0.09, "min_clearance": 0.09, "min_via_drill": 0.15, "min_via_diameter": 0.25,
+    "min_track": 0.09, "min_clearance": 0.09, "min_via_drill": 0.30, "min_via_diameter": 0.45,
     "min_annular": 0.15, "min_pth_drill": 0.15, "min_npth": 0.50, "hole_to_hole": 0.20,
     "edge_clearance": 0.20, "via_hole_to_track": 0.20, "inner_via_hole_to_copper": 0.20,
     "inner_pth_hole_to_copper": 0.30, "silk_line": 0.15, "silk_text_height": 1.0, "silk_to_pad": 0.15,
@@ -247,6 +260,10 @@ def write_project_rules() -> None:
         "# Global minimums (track/space 0.09, via 0.25/0.15, hole to track 0.2, copper to edge 0.2,\n"
         "# via hole to hole 0.2) are in voerautomaat.kicad_pro. Not on that page: a separate inner-layer\n"
         "# track/space value (no tracks on the inner layers here).\n"
+        "(rule \"Via drill >= 0.3 mm, pad >= 0.45 mm (JLCPCB quote default 0.3mm/(0.4/0.45mm))\"\n"
+        "  (condition \"A.Type == 'Via'\")\n"
+        "  (constraint hole_size (min 0.3mm))\n"
+        "  (constraint via_diameter (min 0.45mm)))\n"
         "(rule \"JLC PTH pad hole to hole 0.45 mm\"\n"
         "  (condition \"A.Type == 'Pad' && B.Type == 'Pad' && A.Pad_Type == 'Through-hole' && B.Pad_Type == 'Through-hole'\")\n"
         "  (constraint hole_to_hole (min 0.45mm)))\n"
@@ -468,6 +485,7 @@ def build() -> pcbnew.BOARD:
     prerouted_motor_loop(board)
     thermal_and_ground_vias(board)
     crystal_keepout(board)
+    pad_via_keepouts(board)
     add_ground_pours(board)
     return board
 
@@ -505,8 +523,9 @@ def pad_xy(board: pcbnew.BOARD, ref: str, num: str) -> tuple[float, float]:
 
 
 def vbat_plane_via_points(q1_s: tuple, c1_v: tuple, trunk_x: float) -> list[tuple[float, float]]:
-    """One via between Q1 and C1; the autorouter adds its own VBAT vias where it needs them."""
-    return [((q1_s[0] + c1_v[0]) / 2 + 0.3, q1_s[1])]
+    """One via on the Q1 -> C1 track (vertical part, clear of both pads); the autorouter adds its
+    own VBAT vias where it needs them."""
+    return [(c1_v[0], (q1_s[1] + c1_v[1]) / 2)]
 
 
 def prerouted_motor_loop(board: pcbnew.BOARD) -> None:
@@ -552,6 +571,39 @@ def prerouted_motor_loop(board: pcbnew.BOARD) -> None:
         add_track(board, gnd, [(px, py), (px, py + (0.8 if py < ep[1] else -0.8))], 0.24)
 
 
+# Pads where vias belong in the pad (datasheet layouts): DRV8213 EP, TPS7A26 EP, module GND pads.
+VIA_IN_PAD_OK = {("U3", "17"), ("U2", "7"), ("U1", "49"), ("U1", "50"), ("U1", "51"), ("U1", "52"), ("U1", "53")}
+
+
+def pad_via_keepouts(board: pcbnew.BOARD) -> None:
+    """A small no-via rule area over every SMD pad (except the exposed/ground pads above). The
+    autorouter otherwise drops vias on or against pads (an open via in a solder pad wicks solder
+    away; a via in a module pad can leave the joint open). Freerouting reads these as via
+    keep-outs, and DRC checks them."""
+    for fp in board.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or not pad.IsOnLayer(pcbnew.F_Cu):
+                continue
+            if (fp.GetReference(), pad.GetNumber()) in VIA_IN_PAD_OK:
+                continue
+            bb = pad.GetBoundingBox()
+            zone = pcbnew.ZONE(board)
+            zone.SetIsRuleArea(True)
+            zone.SetDoNotAllowTracks(False)
+            zone.SetDoNotAllowVias(True)
+            zone.SetDoNotAllowPads(False)
+            zone.SetDoNotAllowZoneFills(False)
+            zone.SetDoNotAllowFootprints(False)
+            zone.SetLayer(pcbnew.F_Cu)
+            zone.SetZoneName(f"no via on {fp.GetReference()}.{pad.GetNumber()}")
+            ol = zone.Outline()
+            ol.NewOutline()
+            for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()),
+                         (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+                ol.Append(x, y)
+            board.Add(zone)
+
+
 def thermal_and_ground_vias(board: pcbnew.BOARD) -> None:
     """Vias in the exposed pads, following the datasheet layout examples, plus vias at the GND
     pads of the motor loop so its return current reaches the bottom plane right there."""
@@ -570,7 +622,7 @@ def thermal_and_ground_vias(board: pcbnew.BOARD) -> None:
             pos = pad.GetPosition()
             add_via(board, gnd, pcbnew.ToMM(pos.x) - OX, pcbnew.ToMM(pos.y) - OY, 0.6, 0.3)
     # Motor loop returns: next to C1, C2 and J1 GND, and R1
-    for ref, num, dx, dy in (("C1", "2", 0.0, 0.0), ("C2", "2", 0.0, -0.9), ("R1", "2", -1.0, 0.0),
+    for ref, num, dx, dy in (("C1", "2", 0.0, 1.2), ("C2", "2", 0.0, -0.9), ("R1", "2", -1.0, 0.0),
                              ("J1", "2", 2.2, 0.0)):
         x, y = pad_xy(board, ref, num)
         add_via(board, gnd, x + dx, y + dy, 0.8, 0.4)

@@ -57,7 +57,7 @@ def pull_vias_out_of_pads(board: pcbnew.BOARD) -> tuple[int, list[str]]:
     the other layers).
 
     Pass 1 keeps the via size, hole 0.1 mm from pads and 0.2 mm to other nets. Pass 2 uses a
-    smaller via (0.45/0.2 mm, above the JLC minimum 0.25/0.15), hole 0.07 mm from pads and the
+    smaller via (0.5/0.3 mm: never a drill under 0.3 mm, see the via rule), hole 0.07 mm from pads and the
     net-class clearance of 0.15 mm."""
     smd = [p for p in board.GetPads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD and p.IsOnLayer(pcbnew.F_Cu)
            and (p.GetParentFootprint().GetReference(), p.GetNumber()) not in VIA_IN_PAD_OK]
@@ -107,7 +107,7 @@ def pull_vias_out_of_pads(board: pcbnew.BOARD) -> tuple[int, list[str]]:
 
         spot = None
         for vdia, vdrill, hole_clr, clr in ((pcbnew.ToMM(via.GetWidth(pcbnew.F_Cu)), pcbnew.ToMM(via.GetDrillValue()),
-                                             0.1, 0.2), (0.45, 0.2, 0.07, 0.15)):
+                                             0.1, 0.2), (0.5, 0.3, 0.07, 0.15)):
             for ux, uy in dirs:
                 for step in range(1, 41):
                     p1 = pcbnew.VECTOR2I(int(p0.x + ux * mm(step * 0.05)), int(p0.y + uy * mm(step * 0.05)))
@@ -329,8 +329,8 @@ def ground_orphans(board: pcbnew.BOARD, pads: list[tuple[str, str]]) -> list[str
             continue  # e.g. USB-C A1/B12 share one pad position
         seen.add((c.x, c.y))
         placed = False
-        # pass 1: standard 0.6/0.3 via, 0.2 mm to other nets; pass 2: 0.45/0.2 via, 0.15 mm
-        for vdia, vdrill, clr in ((VIA_D, VIA_DRILL, 0.2), (0.45, 0.2, 0.15)):
+        # pass 1: standard 0.6/0.3 via, 0.2 mm to other nets; pass 2: 0.5/0.3 via, 0.15 mm
+        for vdia, vdrill, clr in ((VIA_D, VIA_DRILL, 0.2), (0.5, 0.3, 0.15)):
             margin = mm(vdia / 2 + clr)
             for r in (0.6, 0.75, 0.9, 1.1, 1.3, 1.6, 2.0, 2.4, 2.8, 3.2):
                 for k in range(32):
@@ -362,7 +362,7 @@ def ground_orphans(board: pcbnew.BOARD, pads: list[tuple[str, str]]) -> list[str
                     v.SetDrill(mm(vdrill))
                     v.SetNet(gnd)
                     board.Add(v)
-                    done.append(f"{ref}.{num}" + ("" if vdia == VIA_D else " (0.45 mm via)"))
+                    done.append(f"{ref}.{num}" + ("" if vdia == VIA_D else " (0.5 mm via)"))
                     placed = True
                     break
                 if placed:

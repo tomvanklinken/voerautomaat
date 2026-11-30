@@ -6819,7 +6819,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+		(property "Footprint" "voerautomaat:Kefa_KF350-3.5-2P_1x02_P3.50mm_Horizontal"
 			(at 21.59 39.37 0)
 			(effects
 				(font
@@ -6837,7 +6837,7 @@
 				hide
 			)
 		)
-		(property "LCSC" "C158012"
+		(property "LCSC" "C474892"
 			(at 21.59 39.37 0)
 			(effects
 				(font
@@ -6846,7 +6846,7 @@
 				hide
 			)
 		)
-		(property "Note" "XH-2: 1 = BAT+, 2 = GND"
+		(property "Note" "KF350-3.5-2P schroefklem: 1 = BAT+, 2 = GND"
 			(at 21.59 39.37 0)
 			(effects
 				(font
@@ -16753,7 +16753,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"
+		(property "Footprint" "voerautomaat:Kefa_KF350-3.5-2P_1x02_P3.50mm_Horizontal"
 			(at 402.59 30.48 0)
 			(effects
 				(font
@@ -16771,7 +16771,7 @@
 				hide
 			)
 		)
-		(property "LCSC" "C158012"
+		(property "LCSC" "C474892"
 			(at 402.59 30.48 0)
 			(effects
 				(font
@@ -16780,7 +16780,7 @@
 				hide
 			)
 		)
-		(property "Note" "XH-2: 1 = OUT1, 2 = OUT2"
+		(property "Note" "KF350-3.5-2P schroefklem: 1 = OUT1, 2 = OUT2"
 			(at 402.59 30.48 0)
 			(effects
 				(font
@@ -16873,7 +16873,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
+		(property "Footprint" "voerautomaat:Kefa_KF350-3.5-3P_1x03_P3.50mm_Horizontal"
 			(at 402.59 160.02 0)
 			(effects
 				(font
@@ -16891,7 +16891,7 @@
 				hide
 			)
 		)
-		(property "LCSC" "C144394"
+		(property "LCSC" "C474893"
 			(at 402.59 160.02 0)
 			(effects
 				(font
@@ -16900,7 +16900,7 @@
 				hide
 			)
 		)
-		(property "Note" "XH-3: 1 DRIVE, 2 SIGNAL, 3 COM"
+		(property "Note" "KF350-3.5-3P schroefklem: 1 DRIVE, 2 SIGNAL, 3 COM"
 			(at 402.59 160.02 0)
 			(effects
 				(font
@@ -18534,7 +18534,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical"
+		(property "Footprint" "voerautomaat:Kefa_KF350-3.5-3P_1x03_P3.50mm_Horizontal"
 			(at 21.59 234.95 0)
 			(effects
 				(font
@@ -18552,7 +18552,7 @@
 				hide
 			)
 		)
-		(property "LCSC" "C144394"
+		(property "LCSC" "C474893"
 			(at 21.59 234.95 0)
 			(effects
 				(font
@@ -18561,7 +18561,7 @@
 				hide
 			)
 		)
-		(property "Note" "XH-3: 1 voeding, 2 knop, 3 GND"
+		(property "Note" "KF350-3.5-3P schroefklem: 1 voeding, 2 knop, 3 GND"
 			(at 21.59 234.95 0)
 			(effects
 				(font

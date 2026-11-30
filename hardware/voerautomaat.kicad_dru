@@ -4,6 +4,10 @@
 # Global minimums (track/space 0.09, via 0.25/0.15, hole to track 0.2, copper to edge 0.2,
 # via hole to hole 0.2) are in voerautomaat.kicad_pro. Not on that page: a separate inner-layer
 # track/space value (no tracks on the inner layers here).
+(rule "Via drill >= 0.3 mm, pad >= 0.45 mm (JLCPCB quote default 0.3mm/(0.4/0.45mm))"
+  (condition "A.Type == 'Via'")
+  (constraint hole_size (min 0.3mm))
+  (constraint via_diameter (min 0.45mm)))
 (rule "JLC PTH pad hole to hole 0.45 mm"
   (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Pad_Type == 'Through-hole' && B.Pad_Type == 'Through-hole'")
   (constraint hole_to_hole (min 0.45mm)))

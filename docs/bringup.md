@@ -21,8 +21,6 @@ Elke stap heeft een **pass-criterium**; noteer de meetwaarden in een tabel per b
 2. Weerstand meten, bord zonder batterij: VBAT–GND > 100 kΩ, +3V3–GND > 10 kΩ (na opladen caps),
    VSYS–GND > 100 kΩ. **Pass:** geen kortsluiting.
 3. JP2 staat op 1-2 (COM = GND), JP1 open.
-4. Doorgang U1 pin 28 (I2C_SDA) naar J5 pin 3: op die module-pad zit een via (zie README,
-   "Bekende beperkingen"). Pas nodig als J5 gebruikt wordt. **Pass:** < 1 Ω.
 
 ## 1. Eerste spanning
 

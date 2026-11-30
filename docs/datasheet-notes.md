@@ -289,7 +289,7 @@ meerlaags, 1 oz buitenkoper. Vastgelegd in `hardware/voerautomaat.kicad_pro` en
 |---|---|---|
 | Spoor/afstand buitenlagen | 0,09 / 0,09 mm (2-laags: 0,10) | DRC-minimum 0,09; net classes 0,2 / 0,15 mm en breder |
 | Spoor/afstand binnenlagen | **niet apart vermeld** | niet nodig: geen sporen op In1/In2 |
-| Via | boor ≥ 0,15 mm, diameter ≥ 0,25 mm (0,2 mm boor aanbevolen) | 0,6/0,3 standaard, 0,8/0,4 in de motorlus, 2× 0,45/0,2 waar een via uit een pad moest |
+| Via | boor ≥ 0,15 mm, diameter ≥ 0,25 mm (0,2 mm boor aanbevolen) | **eigen grens 0,3 mm boor / 0,45 mm pad** (DRC-regel): de standaardoptie in de offerte is "0.3mm/(0.4/0.45mm)", kleiner kost extra (proefupload 2026-11-30). 0,6/0,3 standaard, 0,8/0,4 in de motorlus, 0,5/0,3 waar een via uit een pad moest |
 | PTH-ring (1 oz) | ≥ 0,15 mm, 0,20 aanbevolen (2-laags: 0,18) | custom regel 0,15 |
 | Koper tot freesrand | ≥ 0,2 mm | 0,2 |
 | Gat tot gat | via 0,2 mm, padgat 0,45 mm | 0,2 / custom regel 0,45 |
@@ -303,6 +303,29 @@ Opbouw (jlcpcb.com/impedance, "No requirement" = JLC04161H-7628, zelfde lagen): 
 7628-prepreg 0,2104 mm / 35 µm Cu, samen ≈ 1,59 mm. De pagina zegt niet welke opbouw standaard
 of gratis is; de PCBA-pagina zegt voor Economic "Standard stack-up only".
 
-PCBA (jlcpcb.com/capabilities/pcb-assembly-capabilities): Economic 2/4/6 lagen, 0,8–1,6 mm,
+PCBA: de ESP32-C6-MINI-1-N4 is "Standard Only" (proefupload), dus Standard PCBA; Standard vereist
+randen en fiducials, die JLCPCB zelf op de randen zet (zie README). Ter vergelijking, de
+capabilities-pagina (jlcpcb.com/capabilities/pcb-assembly-capabilities): Economic 2/4/6 lagen, 0,8–1,6 mm,
 enkelzijdig, THT mogelijk, min. 0402, min. IC-pitch 0,4 mm, geen randen of fiducials nodig;
 afwerking en kleur "limited by specific options" (niet per laagaantal uitgesplitst).
+
+## 13. Schroefklemmen Kefa KF350-3.5 (gelezen 2026-11-30)
+
+Bron: Kefa-tekening KF350-3.50 rev. A (21.03.13), de LCSC-datasheet van C474892 (2P) en C474893
+(3P); beide verwijzen naar dezelfde PDF. Voorraad JLCPCB 2026-11-30: 16 875 (2P), 8 327 (3P).
+
+| Gegeven | Waarde |
+|---|---|
+| Pitch | 3,50 ± 0,03 mm |
+| PCB-gat | Ø 1,00 +0,10/0 mm (tabel: 1,0); pen Ø 0,80, 3,4 mm lang |
+| Lichaam | P × 3,5 mm lang (+0,45 mm nok), 6,90 mm diep, 8,80 mm hoog |
+| Penrij | 3,50 mm van de achterkant, dus 3,40 mm van de draadopening |
+| Draadopening / schroef | draad van de zijkant (vooraanzicht toont de openingen), schroeven bovenop |
+| Draad | AWG 24–18, max. 0,75 mm² (massief/soepel); striplengte 4,5–5,0 mm |
+| Schroef | M2,0, max. 0,2 N·m |
+| Stroom / spanning | UL 300 V / 7 A (groep B); IEC 160–320 V / 10 A |
+| Pin 1 | niet genummerd in de tekening; het gat met het kruis in "PCB LAYOUT" (links, gezien vanaf de draadopening) is als klem 1 genomen |
+
+Eerder bekeken en verworpen: KF2EDGR-3.5 (afneembaar, liggend; gat Ø 1,40, 9,20 diep, 7,00 hoog,
+stekker KF2EDGK-3.5 steekt 9,05 mm uit, AWG 28–16, schroef M2/0,2 N·m), omdat de losse stekkers niet
+in dezelfde JLCPCB-order kunnen.

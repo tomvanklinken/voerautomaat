@@ -258,8 +258,8 @@ def build() -> None:
     # --- Power input and 3V3 -------------------------------------------------------------------
     frame("Voeding: batterij 2,7-6,6 V, ompoolbeveiliging, vermogenspad, LDO 3,3 V", 10, 12, 205, 112)
     PARTS.append(Part("J1", "Connector_Generic:Conn_01x02", "BATTERIJ",
-                      "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "C158012", 22, 40, 180,
-                      {"1": "BAT_IN", "2": "GND"}, "XH-2: 1 = BAT+, 2 = GND"))
+                      "voerautomaat:Kefa_KF350-3.5-2P_1x02_P3.50mm_Horizontal", "C474892", 22, 40, 180,
+                      {"1": "BAT_IN", "2": "GND"}, "KF350-3.5-2P schroefklem: 1 = BAT+, 2 = GND"))
     PARTS.append(Part("Q1", "Transistor_FET:AO3401A", "AO3401A", FP_SOT23, "C15127", 45, 36, 270,
                       {"1": "Q1_G", "2": "VBAT", "3": "BAT_IN"}, "ompoolbeveiliging"))
     R("R1", "10k", 45, 52, "Q1_G", "GND", note="gate Q1")
@@ -357,8 +357,8 @@ def build() -> None:
     R("R21", "10k", 400, 95, "NFAULT", "SW3V3")
     R("R30", "10k", 400, 72, "SW3V3", "IMODE", note="IMODE hoog = stroomregeling aan als GPIO18 zweeft")
     PARTS.append(Part("J2", "Connector_Generic:Conn_01x02", "MOTOR",
-                      "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", "C158012", 402, 30, 0,
-                      {"1": "MOT_A", "2": "MOT_B"}, "XH-2: 1 = OUT1, 2 = OUT2"))
+                      "voerautomaat:Kefa_KF350-3.5-2P_1x02_P3.50mm_Horizontal", "C474892", 402, 30, 0,
+                      {"1": "MOT_A", "2": "MOT_B"}, "KF350-3.5-2P schroefklem: 1 = OUT1, 2 = OUT2"))
     TEXTS.append(("VCC uit GPIO14 (SW3V3): ESP slaapt = driver uit", 337, 108, 1.27))
     TEXTS.append(("VREF 1,18 V; vol 1,1 V = 1,49 A / 291 mA / 62 mA", 337, 113, 1.27))
     TEXTS.append(("(GAINSEL laag / open / hoog)", 337, 117, 1.27))
@@ -366,8 +366,8 @@ def build() -> None:
     # --- Rotation sensor -----------------------------------------------------------------------
     frame("Rotatiesensor J3", 335, 125, 408, 232)
     PARTS.append(Part("J3", "Connector_Generic:Conn_01x03", "SENSOR",
-                      "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "C144394", 402, 160, 0,
-                      {"1": "S_DRIVE_C", "2": "S_SIG_C", "3": "S_COM"}, "XH-3: 1 DRIVE, 2 SIGNAL, 3 COM"))
+                      "voerautomaat:Kefa_KF350-3.5-3P_1x03_P3.50mm_Horizontal", "C474893", 402, 160, 0,
+                      {"1": "S_DRIVE_C", "2": "S_SIG_C", "3": "S_COM"}, "KF350-3.5-3P schroefklem: 1 DRIVE, 2 SIGNAL, 3 COM"))
     R("R22", "180", 360, 140, "SENS_DRIVE", "S_DRIVE_C", rot=0, note="IR-LED ~9 mA")
     PARTS.append(Part("JP1", "Jumper:SolderJumper_2_Open", "JP_DRIVE_BYPASS",
                       "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", "", 360, 132, 0,
@@ -390,8 +390,8 @@ def build() -> None:
     # --- Button and expansion ------------------------------------------------------------------
     frame("Knop extra voeren J4 (wekbron) en uitbreiding J5", 10, 196, 330, 285)
     PARTS.append(Part("J4", "Connector_Generic:Conn_01x03", "KNOP",
-                      "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "C144394", 22, 235, 180,
-                      {"1": "BTN_PWR", "2": "BTN_C", "3": "GND"}, "XH-3: 1 voeding, 2 knop, 3 GND"))
+                      "voerautomaat:Kefa_KF350-3.5-3P_1x03_P3.50mm_Horizontal", "C474893", 22, 235, 180,
+                      {"1": "BTN_PWR", "2": "BTN_C", "3": "GND"}, "KF350-3.5-3P schroefklem: 1 voeding, 2 knop, 3 GND"))
     PARTS.append(Part("D5", "Device:D_Schottky", "BAT54", "voerautomaat:LRC_SOD-323_LBAT54H", "C12744", 55, 215, 0,
                       {"1": "BTN_PWR", "2": "SW3V3"}, "sensorvoeding, blokkeert terugvoeding"))
     ESD("D6", 45, 245, "BTN_PWR")

@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 KICAD_CLI = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 STOCK_URL = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
-THT = {"C158012", "C144394"}  # JST-XH headers: through-hole
+THT = {"C474892", "C474893"}  # Kefa KF350 screw terminals: through-hole
 BOARDS = 5  # stock must cover at least this many boards' worth (order of 5, 2 assembled)
 
 

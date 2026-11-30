@@ -51,8 +51,9 @@ ROTATION_TABLE = [
     (r"^SOT-23", 180, f"Fabrication Toolkit table '^SOT-23' +180, confirmed in {PREVIEW}"),
 ]
 # Footprints whose KiCad rotation was seen correct in the preview without a correction (pin-1 dot
-# or cathode mark on the right pad; two-terminal passives lying along their pads). The JST XH
-# headers are deliberately not here: their models sat rotated and shifted in the preview.
+# or cathode mark on the right pad; two-terminal passives lying along their pads). The THT screw
+# terminals J1-J4 (Kefa KF350) are deliberately not here: not yet seen in a preview (the JST XH
+# headers they replace sat rotated and shifted there).
 PREVIEW_OK = [
     r"^ESP32-C6-MINI-1", r"^TI_DRV0006A_WSON-6", r"^D_SMA$", r"^D_SOD-523$", r"^LRC_SOD-323",
     r"^LED_0603", r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12", r"^Crystal_SMD_3215", r"^SW_Push_1P1T_XKB_TS-1187A",

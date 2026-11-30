@@ -76,6 +76,33 @@ def analog_classes(dsn: Path) -> None:
     dsn.write_text(text[:start] + blocks + head + text[head_end:])
 
 
+def drop_outer_gnd_planes(dsn: Path) -> None:
+    """Removes the F.Cu and B.Cu GND pours from the DSN. Otherwise Freerouting treats them as
+    planes that already connect every GND pad and routes nothing for GND, and after the real fill
+    some pads end up on islands. Without them every GND pad gets its own short track and via to
+    the In1 plane (the per-pad no-via zones keep those vias off the pads)."""
+    text = dsn.read_text()
+    out, i = [], 0
+    while True:
+        j = min((k for k in (text.find("(plane GND (polygon F.Cu", i), text.find("(plane GND (polygon B.Cu", i)) if k >= 0),
+                default=-1)
+        if j < 0:
+            out.append(text[i:])
+            break
+        depth, k = 0, j
+        while True:  # skip to the matching close paren
+            if text[k] == "(":
+                depth += 1
+            elif text[k] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            k += 1
+        out.append(text[i:j])
+        i = k + 1
+    dsn.write_text("".join(out))
+
+
 def main() -> None:
     passes = sys.argv[1] if len(sys.argv) > 1 else "60"
     BUILD.mkdir(exist_ok=True)
@@ -83,6 +110,7 @@ def main() -> None:
     board = pcbnew.LoadBoard(str(BOARD_FILE))
     if not pcbnew.ExportSpecctraDSN(board, str(dsn)):
         raise SystemExit("DSN export failed")
+    drop_outer_gnd_planes(dsn)
     inject_autoroute_settings(dsn)
     analog_classes(dsn)
     ses.unlink(missing_ok=True)

@@ -142,6 +142,49 @@ def usb_c_hro() -> list:
     return fp
 
 
+def kf350(poles: int) -> list:
+    """Kefa KF350-3.5-<n>P screw terminal (drawing KF350-3.50 rev A, 21.03.13, from the LCSC
+    datasheet of C474892/C474893). Written from the drawing, not from a stock footprint:
+      pitch 3.50; hole 1.00 +0.10/-0 (pin 0.80 round) -> drill 1.1 (top of the tolerance, so the
+      plated hole is never under 1.0), pad 2.0 mm; body P x 3.5 long (+0.45 interlock tab at the
+      pin-1 end), 6.90 deep, 8.80 high; pin row 3.50 from the back and 3.40 from the wire-entry
+      face; screws on top. Pin 1 is the hole marked with a cross in the drawing's PCB layout: the
+      left one, looking at the wire entries.
+    Origin at pin 1, wire entry towards +y (the board edge). The courtyard covers the body and
+    the interlock tabs; wires leave past the board edge."""
+    name = f"Kefa_KF350-3.5-{poles}P_1x{poles:02d}_P3.50mm_Horizontal"
+    last = (poles - 1) * 3.5
+    x0, x1 = -1.75 - 0.45, last + 1.75        # body incl. the tab at the pin-1 end
+    y0, y1 = -3.50, 3.40                      # back face, wire-entry face
+    items = [
+        f'(footprint "{name}" (version 20260206) (generator "voerautomaat") (layer "F.Cu")',
+        f'(descr "Kefa KF350-3.5-{poles}P screw terminal, pitch 3.5 mm, wire entry +y (Kefa drawing KF350-3.50 rev A)")',
+        '(tags "screw terminal Kefa KF350 3.5mm")',
+        '(property "Reference" "REF**" (at 0 -4.6 0) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.15))))',
+        f'(property "Value" "{name}" (at {last / 2:g} 5.2 0) (layer "F.Fab") (effects (font (size 1 1) (thickness 0.15))))',
+        '(attr through_hole)',
+        # body and screw heads on the assembly layer
+        f'(fp_rect (start {x0:g} {y0:g}) (end {x1:g} {y1:g}) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Fab"))',
+    ]
+    for i in range(poles):
+        items.append(f'(fp_circle (center {i * 3.5:g} 0) (end {i * 3.5 + 1.3:g} 0) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Fab"))')
+    # silkscreen: back edge and sides (the wire-entry face is the board edge), pin-1 mark behind pin 1
+    items += [
+        f'(fp_line (start {x0 - 0.12:g} {y0 - 0.12:g}) (end {x1 + 0.12:g} {y0 - 0.12:g}) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))',
+        f'(fp_line (start {x0 - 0.12:g} {y0 - 0.12:g}) (end {x0 - 0.12:g} {y1 - 0.4:g}) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))',
+        f'(fp_line (start {x1 + 0.12:g} {y0 - 0.12:g}) (end {x1 + 0.12:g} {y1 - 0.4:g}) (stroke (width 0.15) (type solid)) (layer "F.SilkS"))',
+        f'(fp_poly (pts (xy -0.5 {y0 - 0.5:g}) (xy 0.5 {y0 - 0.5:g}) (xy 0 {y0 - 0.15:g})) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.SilkS"))',
+        f'(fp_rect (start {x0 - 0.25:g} {y0 - 0.25:g}) (end {last + 1.75 + 0.45 + 0.25:g} {y1 + 0.25:g}) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))',
+    ]
+    for i in range(poles):
+        shape = "roundrect" if i == 0 else "circle"
+        extra = " (roundrect_rratio 0.15)" if i == 0 else ""
+        items.append(f'(pad "{i + 1}" thru_hole {shape} (at {i * 3.5:g} 0) (size 2 2) (drill 1.1) (layers "*.Cu" "*.Mask"){extra})')
+    # 3D: no Kefa model; Phoenix PT 1,5/x-3,5-H (same pitch, similar body: -3.1..4.5 deep, 3D only)
+    items.append(f'(model "${{KICAD10_3DMODEL_DIR}}/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_PT-1,5-{poles}-3.5-H_1x{poles:02d}_P3.50mm_Horizontal.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))')
+    return sexpr.parse("\n".join(items) + ")")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     copies = [
@@ -153,6 +196,8 @@ def main() -> None:
         no_silk_copy("TestPoint", "TestPoint_Pad_D1.0mm", "TestPoint_Pad_D1.0mm_NoSilk"),
         esp32_c6_edge(),
         usb_c_hro(),
+        kf350(2),
+        kf350(3),
     ]
     for fp in (drv8213_rte(), tps7a26_drv(), lbat54h_sod323(), *copies):
         (OUT / f"{fp[1]}.kicad_mod").write_text(sexpr.dump(fp) + "\n")
