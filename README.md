@@ -6,7 +6,8 @@ staan in [PLAN.md](PLAN.md); datasheetcontrole in [docs/datasheet-notes.md](docs
 energiebudget in [docs/power-budget.md](docs/power-budget.md).
 
 Status: schema (M1), firmware (M2) en bord (M3: 4 lagen, 45 × 60 mm, gerouteerd, DRC schoon,
-productiebestanden in `hardware/fab/`) klaar. Niets besteld; eerst review van de layout door Tom.
+productiebestanden in `hardware/fab/`) klaar. Besteld bij JLCPCB op 2026-11-30 door Tom: 5 stuks, Economic PCBA, uit commit `6036bb7`.
+De borden zijn nog niet binnen; er heeft nog niets op hardware gedraaid (zie docs/bringup.md).
 
 ## Repo
 
@@ -189,7 +190,7 @@ telemetrie uit, en houdt instellingen en log binnen `hardware/tools/freerouting/
 Freerouting nooit rechtstreeks met `java -jar`. De jar zelf staat niet in git
 (`hardware/tools/` is uitgesloten).
 
-### Bestellen bij JLCPCB (nog niets besteld)
+### Bestellen bij JLCPCB (besteld op 2026-11-30)
 
 Bestanden in `hardware/fab/`: `voerautomaat-gerbers.zip` (4 koperlagen + masker, pasta,
 silkscreen, omtrek, boorbestanden), `voerautomaat-bom.csv`, `voerautomaat-cpl.csv`.
