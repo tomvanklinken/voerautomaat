@@ -1,0 +1,6 @@
+;; macOS sandbox profile: allow everything except network access (inbound and outbound, any
+;; address family, including localhost). Used by run_freerouting.sh, because Freerouting 2.6.0
+;; contacts api.github.com (version check) on every start and has analytics endpoints.
+(version 1)
+(allow default)
+(deny network*)

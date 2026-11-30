@@ -5,17 +5,17 @@ met stroommeting, rotatiesensor, knop voor extra voeren, deep sleep van ~10 µA.
 staan in [PLAN.md](PLAN.md); datasheetcontrole in [docs/datasheet-notes.md](docs/datasheet-notes.md),
 energiebudget in [docs/power-budget.md](docs/power-budget.md).
 
-Status: schema (M1) en firmware (M2) klaar; bord 45 × 55 mm geplaatst maar nog niet gerouteerd
-(M3 deel 1, renders in `docs/renders/`). Niets besteld.
+Status: schema (M1), firmware (M2) en bord (M3: 4 lagen, 45 × 55 mm, gerouteerd, DRC schoon,
+productiebestanden in `hardware/fab/`) klaar. Niets besteld; eerst review van de layout door Tom.
 
 ## Repo
 
 | Map | Inhoud |
 |---|---|
-| `hardware/` | KiCad-project (`voerautomaat.kicad_sch`, `voerautomaat.kicad_pcb`), `scripts/gen_schematic.py` (schema), `scripts/make_footprints.py` (projectfootprints), `scripts/gen_board.py` (bord en plaatsing, met KiCad-Python), `scripts/make_bom.py` (JLCPCB-BOM + voorraadcheck), `bom.csv`, `lib/` |
+| `hardware/` | KiCad-project (`voerautomaat.kicad_sch`, `voerautomaat.kicad_pcb`), `scripts/` (schema, footprints, bord, routering, controle, BOM, productiebestanden), `bom.csv`, `lib/`, `fab/` (bestanden voor JLCPCB) |
 | `firmware/` | ESPHome: `kat.yaml`, `vis.yaml`, `common/feeder.yaml`, component `components/feeder/`, host-tests in `tests/` |
 | `homeassistant/voerautomaat.yaml` | HA-package: schema/config klaarzetten (retained), sync-status, meldingen |
-| `docs/` | `schematic.pdf`, `pin-check.md`, `footprint-check.md`, `datasheet-notes.md`, `power-budget.md`, `bringup.md`, `renders/` |
+| `docs/` | `schematic.pdf`, `pin-check.md`, `footprint-check.md`, `datasheet-notes.md`, `power-budget.md`, `bringup.md`, `renders/` (3D-renders en een plot per koperlaag) |
 
 ## Connectoren
 
@@ -122,6 +122,114 @@ Bekend gedrag: na een batterijwissel kent het bord de tijd niet. Zonder wifi voe
 4. Breedte van de spleet in ms bij de gekozen PWM (meetrun `edges_ms`) om `sensor_blank_ms`,
    `stop_on_leave` en `run_on_ms` te kiezen.
 5. Loop- en blokkeerstroom van de motor (meetrun), voor `gain` en `stall_ma`.
+
+## Bord en productiebestanden
+
+**4 lagen, 1,6 mm, 45 × 55 mm**, alle onderdelen aan de bovenkant.
+
+| Laag | Inhoud |
+|---|---|
+| F.Cu (boven) | onderdelen, signalen, motorstroomlus (1,0 mm, kort), GND-pour |
+| In1.Cu | **massief GND-vlak**, geen enkel spoor (DRC-regel in `voerautomaat.kicad_dru`) |
+| In2.Cu | voedingsvlakken: VBAT links onder de batterij/driver-hoek, +3V3 op de rest |
+| B.Cu (onder) | signalen, GND-pour |
+
+Plots per laag: `docs/renders/layer-1-top.png` … `layer-4-bottom.png`, silkscreen
+`layer-silk-top.png`; 3D: `board-top.png`, `board-bottom.png`, `board-iso.png`.
+
+Alles is reproduceerbaar met scripts in `hardware/scripts/` (KiCad 10; `KICAD_PY` =
+`/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3`):
+
+```sh
+cd hardware
+python3 scripts/make_footprints.py        # projectfootprints (TI/LRC land patterns, zonder silk)
+python3 scripts/gen_schematic.py          # schema + pin-check
+$KICAD_PY scripts/gen_board.py            # bord, opbouw, plaatsing, voorgerouteerde motorlus, vlakken
+$KICAD_PY scripts/route_board.py          # Freerouting in de sandbox, import, zones vullen (~8 min)
+$KICAD_PY scripts/finish_board.py         # vias uit pads, GND-stiksel-vias, controle en breedtetabel
+pipenv run python scripts/make_bom.py     # BOM + voorraadcheck JLCPCB
+python3 scripts/make_fab.py               # gerbers/drill-zip, BOM, CPL in hardware/fab/
+/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all --refill-zones \
+    --schematic-parity voerautomaat.kicad_pcb
+```
+
+Freerouting is niet deterministisch: een nieuwe run geeft een ander (maar weer te controleren)
+bord. Het bord in git is het gecontroleerde resultaat. Draai DRC altijd vanuit `hardware/` in deze
+repo: buiten het project ontbreekt de projectbibliotheek `voerautomaat` en meldt KiCad 55
+`lib_footprint_issues` (één per footprint uit die bibliotheek); dat zegt niets over het ontwerp.
+
+### Freerouting: alleen via de wrapper
+
+**Freerouting 2.6.0 belt naar huis.** Bij elke start doet het een versiecheck naar
+`api.github.com` (niet uit te zetten) en het heeft analytics naar `api.freerouting.app` en
+`api.segment.io` (standaard aan). Daarom is `hardware/scripts/run_freerouting.sh` de enige
+ondersteunde manier om het te starten: het controleert eerst dat het macOS-sandboxprofiel
+`hardware/scripts/no-network.sb` alle netwerkverkeer blokkeert (ook localhost), zet analytics en
+telemetrie uit, en houdt instellingen en log binnen `hardware/tools/freerouting/userdata/`. Start
+Freerouting nooit rechtstreeks met `java -jar`. De jar zelf staat niet in git
+(`hardware/tools/` is uitgesloten).
+
+### Bestellen bij JLCPCB (nog niets besteld)
+
+Bestanden in `hardware/fab/`: `voerautomaat-gerbers.zip` (4 koperlagen + masker, pasta,
+silkscreen, omtrek, boorbestanden), `voerautomaat-bom.csv`, `voerautomaat-cpl.csv`.
+
+Keuzes op de bestelpagina (bronnen gelezen op 2026-11-30):
+
+| Keuze | Waarde | Bron / status |
+|---|---|---|
+| Layers | **4** | ontwerp |
+| Dimensions | 45 × 55 mm (inkeping voor de antenne zit in de omtrek) | ontwerp |
+| PCB Thickness | **1,6 mm** | ontwerp |
+| Impedance Control / stack-up | **geen eisen; standaardopbouw** (JLC04161H-7628: 7628-prepreg 0,21 mm, kern 1,065 mm, binnenkoper 0,5 oz) | impedance-pagina; het ontwerp gebruikt geen gecontroleerde impedantie. Economic PCBA accepteert alleen de standaardopbouw ("Standard stack-up only") |
+| Outer Copper Weight | 1 oz | ontwerpregels gaan uit van 1 oz buiten |
+| Inner Copper Weight | 0,5 oz (standaard) | capabilities-pagina: 0,5 oz standaard |
+| Via Covering | Tented (standaard) | in het bord ingesteld; zie "vias in pads" hieronder |
+| Assemblage | **Economic PCBA, alleen bovenkant** (geen onderdelen aan de onderkant) | PCBA-capabilities: Economic 2/4/6 lagen, 0,8–1,6 mm, enkelzijdig, THT mogelijk, min. IC-pitch 0,4 mm (wij: 0,5 mm), geen randen/fiducials |
+| THT-headers J1–J4 (XH) | meesolderen kan ook in Economic (FAQ); kost per soldeerpunt plus handwerk per order | prijzenpagina 22-10-2026; exacte prijs pas in de offerte. Alternatief: J1–J4 uit de BOM halen en zelf solderen |
+| Extended parts | alle regels met `expand` in `hardware/bom.csv` (o.a. module, DRV8213, TPS7A2633, USB-C, ESD-diodes, kristal, XH-headers, 100 µF, 220 pF); Economic rekent per extended onderdeel een laadtoeslag | prijzenpagina 22-10-2026 |
+| Röntgen | DRV8213 (WQFN) en TPS7A2633 (WSON) zijn leadless; de prijzenpagina noemt röntgeninspectie voor QFN | |
+
+**Niet geverifieerd op JLCPCB's eigen pagina's:** welke oppervlakteafwerking en maskerkleur
+Economic bij 4 lagen toestaat (de pagina zegt alleen "limited by specific options"; het bord gaat
+uit van HASL loodvrij en groen, beide niet kritisch), en de prijs van 4 lagen (alleen de offerte
+geeft die).
+
+**Verplichte stap vóór betalen:** controleer in het plaatsingsvoorbeeld (DFM/"component
+placement" preview) op de bestelpagina van JLCPCB de oriëntatie van: U1 (ESP32-C6-module: antenne
+naar de inkeping), U3 (DRV8213, pin 1), U2 (TPS7A2633, pin 1), U4 en U5 (SOT-23-6/-5), Q1, Q2, Q4,
+Q5 (SOT-23), D1 (S1M, kathodestreep), D5 (BAT54), D3/D4/D6–D10 (ESD, kathode naar het signaal),
+D2 (LED), Y1 (kristal) en J6 (USB-C, opening naar de rand). In
+`hardware/fab/rotation-corrections.csv` staat per onderdeel welke rotatiecorrectie is toegepast
+en welke niet geverifieerd is.
+
+## Bekende beperkingen
+
+- **Motoraanloop op een vermoeide batterij** is niet in hardware afgedekt (geen batterij-Schottky
+  meer). De firmware verlaagt de PWM of stopt met `batterij_zwak`; als vangnet volgt een
+  brownout-reset waarbij de motor stopt en de klok blijft lopen. Zie docs/power-budget.md §3.
+- **Verkeerd insteken:** batterij op DRIVE (J3 pin 1) is niet gegarandeerd overleefbaar; de rest wel
+  volgens analyse (niet getest).
+- **Antenne:** het antennedeel van de module hangt over een uitsparing in de print. Houd in de
+  behuizing ≥ 15 mm vrij rond de antenne, geen metaal; het overhangende deel is het kwetsbaarste
+  stuk van het bord.
+- **Layout (autorouter + nabewerking), bekijk dit bij de review:**
+  - Eén via zit midden in een module-pad: U1 pin 28 (I2C_SDA, alleen naar de niet gemonteerde
+    header J5). De via is afgedekt, maar soldeer kan in het gat lopen; in het slechtste geval een
+    open verbinding op die pin. Het script vond geen vrije plek ernaast (te druk onder de module).
+  - De motorstroomlus is kort en op de bovenlaag, maar bij de DRV8213 (0,5 mm pitch) loopt hij
+    over ~1,5 mm (VBAT) en ~1,9 mm (OUT1/OUT2) met 0,3 mm; breder past niet tussen de pinnen.
+  - Vias in de thermische pads van DRV8213, TPS7A2633 en de module zijn open (zoals de datasheets
+    tonen); JLCPCB vult ze niet tenzij je dat apart bestelt.
+  - Enkele signalen maken een omweg, vooral op B.Cu: I2C_SCL/SDA ~80 mm en SENS_DRIVE ~79 mm
+    (module rechtsboven naar J5/J3 linksonder, met een lus langs de linkerkant). Langzame
+    signalen boven een ononderbroken GND-vlak; niet mooi, wel onschuldig. De GND-pours op F.Cu en
+    B.Cu zijn daardoor in stukken; ze zijn allemaal met vias aan In1 verbonden (DRC: 0 onverbonden).
+  - Het VBAT-vlak op In2 hangt maar aan twee vias; de motorstroom loopt in de 1,0 mm-sporen boven.
+- **Niet geverifieerd:** LED-polariteit (Kento-tekening), land pattern van de SOT-23-FET's en
+  MLCC's (staat niet in die datasheets), rotaties zonder bron (zie rotation-corrections.csv),
+  wifi-piekstroom bij 17 dBm, slaapstroom, kristal-startgedrag, antenneprestaties. Alles hiervan
+  staat als meetpunt in docs/bringup.md.
 
 ## Contact en licentie
 

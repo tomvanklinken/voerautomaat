@@ -262,3 +262,47 @@ DRIVE-weerstand: IR-LED VF ≈ 1,2–1,5 V (aanname, niet gemeten): (3,3 − ~0,
   moeten de footprints naast de LCSC-footprints gelegd worden**, of easyeda2kicad opnieuw proberen.
 - De host-tests draaien met Apple clang 21; de Command Line Tools op deze Mac hebben een onvolledige
   `usr/include/c++/v1`. `firmware/tests/run_tests.sh` gebruikt dan de libc++-headers uit de SDK.
+
+## 11. Freerouting 2.6.0 en netwerkverkeer (2026-11-30)
+
+Uit de bytecode van `freerouting-2.6.0.jar` (javap, `app.freerouting.Freerouting.main`):
+
+- Bij elke start, vóór het verwerken van `--help`, worden de instellingen geladen,
+  `AnalyticsBootstrap.initialize` aangeroepen (bij standaardinstellingen: `identify` en
+  "Application Started" naar `api.freerouting.app/v1/analytics/*` of `api.segment.io/v1/*`) en een
+  `version-checker`-thread gestart (`GET https://api.github.com/repos/freerouting/freerouting/releases/latest`).
+- Analytics staat uit met `usage_and_diagnostic_data.disable_analytics = true` of
+  `profile.allow_telemetry = false`. De versiecheck heeft **geen** instelling.
+- Daarom draait Freerouting alleen via `hardware/scripts/run_freerouting.sh`, in de macOS-sandbox
+  `hardware/scripts/no-network.sb` (`(deny network*)`, ook localhost). Het script controleert de
+  blokkade eerst met curl naar `api.github.com` en `1.1.1.1` en weigert anders te starten.
+- Eén `--help`-aanroep is vóór deze maatregel gedaan (2026-11-30 14:34) en heeft vermoedelijk de
+  analytics-gebeurtenissen en de versiecheck verstuurd (geen ontwerpdata).
+
+## 12. JLCPCB-regels voor 4 lagen (gelezen 2026-11-30)
+
+Bron: jlcpcb.com/capabilities/pcb-capabilities (geen updatedatum, alleen "© 2026"), kolom
+meerlaags, 1 oz buitenkoper. Vastgelegd in `hardware/voerautomaat.kicad_pro` en
+`hardware/voerautomaat.kicad_dru` (gegenereerd door `gen_board.py`).
+
+| Regel | Waarde | In het bord |
+|---|---|---|
+| Spoor/afstand buitenlagen | 0,09 / 0,09 mm (2-laags: 0,10) | DRC-minimum 0,09; net classes 0,2 / 0,15 mm en breder |
+| Spoor/afstand binnenlagen | **niet apart vermeld** | niet nodig: geen sporen op In1/In2 |
+| Via | boor ≥ 0,15 mm, diameter ≥ 0,25 mm (0,2 mm boor aanbevolen) | 0,6/0,3 standaard, 0,8/0,4 in de motorlus, 2× 0,45/0,2 waar een via uit een pad moest |
+| PTH-ring (1 oz) | ≥ 0,15 mm, 0,20 aanbevolen (2-laags: 0,18) | custom regel 0,15 |
+| Koper tot freesrand | ≥ 0,2 mm | 0,2 |
+| Gat tot gat | via 0,2 mm, padgat 0,45 mm | 0,2 / custom regel 0,45 |
+| Viagat tot spoor | 0,2 mm | `min_hole_clearance` 0,2 |
+| Binnenlaag: viagat tot koper | 0,2 mm | custom regel |
+| Binnenlaag: PTH-gat tot koper | 0,3 mm | custom regel; vlakken op In1/In2 hebben 0,3 mm clearance |
+| Binnenkoper | 0,5 / 1 / 2 oz, standaard 0,5 oz | 0,5 oz (15,2 µm in de opbouw) |
+
+Opbouw (jlcpcb.com/impedance, "No requirement" = JLC04161H-7628, zelfde lagen): 35 µm Cu /
+7628-prepreg 0,2104 mm (εr 4,4) / kern 1,065 mm (εr 4,6) met 15,2 µm Cu aan beide kanten /
+7628-prepreg 0,2104 mm / 35 µm Cu, samen ≈ 1,59 mm. De pagina zegt niet welke opbouw standaard
+of gratis is; de PCBA-pagina zegt voor Economic "Standard stack-up only".
+
+PCBA (jlcpcb.com/capabilities/pcb-assembly-capabilities): Economic 2/4/6 lagen, 0,8–1,6 mm,
+enkelzijdig, THT mogelijk, min. 0402, min. IC-pitch 0,4 mm, geen randen of fiducials nodig;
+afwerking en kleur "limited by specific options" (niet per laagaantal uitgesplitst).

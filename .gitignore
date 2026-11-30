@@ -21,3 +21,9 @@ hardware/**/*.lck
 firmware/tests/build/
 
 .DS_Store
+
+# Downloaded tools (not part of the project)
+hardware/tools/
+
+# Routing intermediates (DSN/SES, test boards)
+hardware/build/

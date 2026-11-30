@@ -158,20 +158,26 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
     niet afvoeren. **Niet overleefbaar gegarandeerd.** Bescherming is alleen mechanisch (XH-2 vs XH-3).
   - Uitbreidingsheader: alleen ESD-bescherming op I2C; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
-- 2 lagen, 1,6 mm, **45 × 55 mm** (maximum van de eigenaar), 4× M3-gat (H1–H3 in de hoeken, H4
-  rechts onder de module) met 3,5 mm courtyard (schroefkop) en een koper-keep-out op beide lagen.
-- **Antenne:** module rechtsboven, antenne-uiteinde 0,5 mm van de bovenrand, 0,5 mm van de rechterrand.
-  Onder en naast de antenne is de print weggesneden (inkeping van 15 mm links van de module tot de
-  rechterrand, 5,8 mm diep). Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25 (antenne aan de
-  rand, ≥ 15 mm vrij naast de antenne, geen print eronder); de KiCad-footprint draagt daarnaast een
-  keep-out (geen koper, geen onderdelen, alle lagen) van exact die afmeting (±21,6 mm).
+- **4 lagen**, 1,6 mm, **45 × 55 mm** (maximum van de eigenaar), 4× M3-gat (H1–H3 in de hoeken,
+  H4 rechts onder de module) met 3,5 mm courtyard (schroefkop) en een koper-keep-out op alle lagen.
+  Besloten 2026-11-30 (Tom: "Ja, 4 lagen"): de 2-laagse routering liep vast, en een massief
+  GND-vlak is beter voor de motorretourstroom, de wifi-pieken en de ADC-metingen.
+  Opbouw: F.Cu onderdelen + signalen + GND-pour; **In1.Cu massief GND-vlak zonder sporen**;
+  In2.Cu voedingsvlakken (VBAT onder de batterij/driver-hoek, +3V3 op de rest); B.Cu signalen +
+  GND-pour. Alleen doorgaande vias. JLCPCB-standaardopbouw JLC04161H-7628 (binnenkoper 0,5 oz).
+- **Antenne:** module rechtsboven, antenne-uiteinde 0,5 mm van de bovenrand, module 3,0 mm van de
+  rechterrand (ruimte om de pinnen 25–31 aan de rechterkant uit te waaieren). Onder en naast de
+  antenne is de print weggesneden (inkeping van 15 mm links van de module tot de rechterrand,
+  5,8 mm diep). Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25 (antenne aan de rand,
+  ≥ 15 mm vrij naast de antenne, geen print eronder); de KiCad-footprint draagt daarnaast een
+  keep-out (geen koper, geen onderdelen, alle vier lagen) van exact die afmeting (±21,6 mm).
 - Alle SMD-onderdelen boven (enkelzijdige assemblage), XH-connectoren boven langs de linkerrand
   (J1 batterij, J2 motor, J4 knop) en de onderrand (J3 sensor), USB-C op de rechterrand.
 - Silkscreen: functienaam en pin 1 / polariteit bij elke connector, jumpers met standaardstand,
   "Voerautomaat v1". Referenties staan op F.Fab (te druk voor silkscreen op 45 × 55 mm).
-- Ontwerpregels: JLCPCB 2-laags standaard, gelezen op 2026-11-30 van
+- Ontwerpregels: JLCPCB meerlaags (4 lagen), gelezen op 2026-11-30 van
   jlcpcb.com/capabilities/pcb-capabilities, vastgelegd in `hardware/voerautomaat.kicad_pro` en
-  `hardware/voerautomaat.kicad_dru`.
+  `hardware/voerautomaat.kicad_dru` (bron en datum staan erin).
 
 ## 3. Firmware
 
@@ -308,11 +314,15 @@ Een agent kan EasyEDA niet betrouwbaar aansturen, KiCad wel volledig vanaf de co
 
 1. KiCad 10 (10.0.8 geïnstalleerd via Homebrew); `kicad-cli` staat in
    `/Applications/KiCad/KiCad.app/Contents/MacOS/`.
-2. Symbolen en footprints per LCSC-nummer ophalen met `easyeda2kicad`, zodat ze overeenkomen met
-   wat JLCPCB plaatst.
+2. Symbolen en footprints: `easyeda2kicad` werkte niet (EasyEDA-API gaf HTTP 403). Gebruikt zijn de
+   KiCad-standaardbibliotheken, gecontroleerd tegen de land patterns van de exacte LCSC-onderdelen
+   (`docs/footprint-check.md`); drie footprints zijn aangepast (`hardware/scripts/make_footprints.py`).
 3. Schema als echte `.kicad_sch` (gegenereerd met een Python-script in de repo), ERC met `kicad-cli`.
-4. Netlist → bord, plaatsing met een Python-script (pcbnew), routering met Freerouting (Java staat
-   er al), kopervlakken, DRC met de JLCPCB-ontwerpregels.
+4. Netlist → bord, plaatsing met een Python-script (`gen_board.py`, pcbnew), motorstroomlus
+   voorgerouteerd op 1,0 mm, routering van de rest met Freerouting 2.6.0, **alleen via
+   `run_freerouting.sh` in een macOS-sandbox zonder netwerk** (Freerouting belt anders naar huis:
+   versiecheck en analytics), 4 lagen met een GND-vlak op In1, nabewerking met `finish_board.py`
+   (vias uit pads, stiksel-vias), DRC met de JLCPCB-ontwerpregels.
 5. `kicad-cli` exporteert gerbers, boorbestanden, CPL en schema-PDF; BOM-CSV met LCSC-nummers.
 6. Bestellen: zip + BOM + CPL uploaden op jlcpcb.com. Wie liever in EasyEDA blijft: EasyEDA Pro
    importeert het KiCad-project.
@@ -347,13 +357,13 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
 
 **⏸ Review door Tom** (schema-PDF, pinindeling, schema-formaat)
 
-**M3 – Layout en productiebestanden** (deel 1, footprints en plaatsing: gedaan 2026-11-30;
-routering wacht op toestemming voor een autorouter)
+**M3 – Layout en productiebestanden** (gedaan 2026-11-30: footprints, plaatsing, routering op
+4 lagen, productiebestanden; zie README "Bord en productiebestanden")
 - Plaatsing, routering, DRC, renders (voor- en achterkant als PNG, door de bouwer zelf bekeken).
 - Klaar als: DRC schoon tegen JLCPCB-regels, geen ongerouteerde netten, antenne-keepout vrij,
   gerber-zip + BOM + CPL in `hardware/fab/`.
 
-**M4 – Documentatie**
+**M4 – Documentatie** (gedaan 2026-11-30: README, `docs/bringup.md`)
 - README (wat, aansluiten, flashen, variabelen), `docs/bringup.md` met meetpunten: slaapstroom
   ≤ 20 µA, kristal loopt, motorstroom-kalibratie, drift over 24 uur.
 
@@ -378,7 +388,7 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
 | Brownout bij motoraanloop op bijna lege cellen | Geen batterij-Schottky meer (3 cellen). Stroomregeling driver, zachte aanloop, snelle VBAT-bewaking in firmware, geen wifi tijdens het lopen. Vangnet: brownout-reset, motor stopt (driver-VCC weg), RTC-tijd blijft, portie niet herhaald, fout gemeld. Niet in hardware gegarandeerd; meten bij bring-up |
 | Inwendige weerstand van een 3-cels pakket onbekend | Meetrun meldt de batterijdip; drempel `motor_vbat_min` per cel instelbaar |
 | Verkeerd ingestoken connector | XH-2 voor batterij/motor, XH-3 voor ingangen; serie-R + ESD op ingangen; analyse in §2.6 |
-| Autorouter levert een matige layout | Plaatsingsregels in het script, renders bekijken, review door Tom vóór bestellen |
+| Autorouter levert een matige layout | 4 lagen met GND-vlak, plaatsingsregels in het script, nabewerking (vias uit pads), laagplots bekeken, review door Tom vóór bestellen |
 | Wifi weg na batterijwissel: geen klok, dus geen voeding | Oplopende herkansingen, melding in HA via heartbeat, staat in README |
 
 ## 9. Besloten (2026-11-28)
