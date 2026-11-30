@@ -9,10 +9,17 @@ Writes:
   fab/voerautomaat-cpl.csv       JLCPCB CPL columns: Designator, Mid X, Mid Y, Rotation, Layer (top only)
   fab/rotation-corrections.csv   what was applied to each part and why
 
-Rotation corrections (KiCad -> JLCPCB) come from the table that JLCPCB's own KiCad help article
-points to (Fabrication Toolkit "automatic component translations", plugins/transformations.csv,
-commit 038cd1d, 2024-02-27). Only parts whose footprint name matches a pattern in that table get
-a correction; every other rotation is KiCad's and must be checked in JLCPCB's placement preview.
+Rotation corrections (KiCad -> JLCPCB) come from two sources, see ROTATION_TABLE:
+  - the table that JLCPCB's own KiCad help article points to (Fabrication Toolkit "automatic
+    component translations", plugins/transformations.csv, commit 038cd1d, 2024-02-27), and
+  - JLCPCB's placement preview of this board, looked at on 2026-11-30 (pin-1 dot of JLCPCB's part
+    model against the pin-1 mark in the silkscreen). The preview wins where the two disagree.
+Footprints listed in PREVIEW_OK were seen correct in that preview without a correction. Anything
+else keeps KiCad's rotation and is marked UNVERIFIED: check it in the preview before ordering.
+
+The BOM gets one line per LCSC part number. JLCPCB's import refuses to place parts when two lines
+match the same part ("Multiple lines in the BOM have been matched to the same part"), and it does
+not expand designator ranges such as "R12-R14" (make_bom.py writes every reference out).
 """
 
 from __future__ import annotations
@@ -31,10 +38,25 @@ FAB = ROOT / "fab"
 BOARD = ROOT / "voerautomaat.kicad_pcb"
 KICAD_CLI = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
 
-# (pattern on the footprint name, degrees added) from Fabrication Toolkit transformations.csv,
-# restricted to the patterns that occur on this board.
+PREVIEW = "JLCPCB placement preview 2026-11-30"
+# (pattern on the footprint name, degrees added, basis). First match wins, so the specific
+# entries come before the generic one.
 ROTATION_TABLE = [
-    (r"^SOT-23", 180),  # matches SOT-23, SOT-23-5, SOT-23-6
+    # With the generic +180 the USBLC6-2SC6 model (C7519) lay a quarter turn off, leads on the
+    # sides without pads. +270 is derived from that picture and has not been seen in a preview yet.
+    (r"^SOT-23-6$", 270, f"{PREVIEW}: +180 was a quarter turn off; +270 derived, RE-CHECK"),
+    # DRV8213RTER model (C31829946): pin-1 dot was a quarter turn from the silkscreen mark.
+    (r"^TI_RTE0016C_WQFN-16", 270, f"{PREVIEW}: +0 was a quarter turn off; +270 derived, RE-CHECK"),
+    # SOT-23 (AO3401A, 2N7002) and SOT-23-5 (SN74LVC1G17): table value, seen correct in the preview.
+    (r"^SOT-23", 180, f"Fabrication Toolkit table '^SOT-23' +180, confirmed in {PREVIEW}"),
+]
+# Footprints whose KiCad rotation was seen correct in the preview without a correction (pin-1 dot
+# or cathode mark on the right pad; two-terminal passives lying along their pads). The JST XH
+# headers are deliberately not here: their models sat rotated and shifted in the preview.
+PREVIEW_OK = [
+    r"^ESP32-C6-MINI-1", r"^TI_DRV0006A_WSON-6", r"^D_SMA$", r"^D_SOD-523$", r"^LRC_SOD-323",
+    r"^LED_0603", r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12", r"^Crystal_SMD_3215", r"^SW_Push_1P1T_XKB_TS-1187A",
+    r"^[RC]_(0603|0805|1206|1210)_",
 ]
 GERBER_LAYERS = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 
@@ -81,10 +103,12 @@ def footprint_info() -> dict[str, dict[str, str]]:
 
 
 def correction(footprint: str) -> tuple[int, str]:
-    for pattern, deg in ROTATION_TABLE:
+    for pattern, deg, basis in ROTATION_TABLE:
         if re.search(pattern, footprint):
-            return deg, f"Fabrication Toolkit table '{pattern}' {deg:+d}"
-    return 0, "no entry in the table: KiCad rotation used, UNVERIFIED"
+            return deg, basis
+    if any(re.search(pattern, footprint) for pattern in PREVIEW_OK):
+        return 0, f"KiCad rotation, confirmed in {PREVIEW}"
+    return 0, "no correction known: KiCad rotation used, UNVERIFIED"
 
 
 def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
@@ -113,11 +137,19 @@ def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
 def bom() -> Path:
     src = ROOT / "bom.csv"  # written by make_bom.py (with stock check)
     out = FAB / "voerautomaat-bom.csv"
-    with src.open() as f, out.open("w", newline="") as g:
+    # One line per LCSC part number (see the module docstring), in order of first appearance.
+    merged: dict[str, dict[str, list[str]]] = {}
+    with src.open() as f:
+        for row in csv.DictReader(f):
+            part = merged.setdefault(row["LCSC Part #"], {"Comment": [], "Designator": [], "Footprint": []})
+            for key in part:
+                if row[key] not in part[key]:
+                    part[key].append(row[key])
+    with out.open("w", newline="") as g:
         w = csv.writer(g)
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
-        for row in csv.DictReader(f):
-            w.writerow([row["Comment"], row["Designator"], row["Footprint"], row["LCSC Part #"]])
+        for lcsc, part in merged.items():
+            w.writerow(["/".join(part["Comment"]), ",".join(part["Designator"]), "/".join(part["Footprint"]), lcsc])
     return out
 
 

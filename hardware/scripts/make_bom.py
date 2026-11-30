@@ -40,6 +40,9 @@ def _export(out_file: Path) -> None:
          "--fields", "Reference,Value,Footprint,LCSC,${QUANTITY},${DNP}",
          "--labels", "Reference,Value,Footprint,LCSC,Qty,DNP",
          "--group-by", "Value,Footprint,LCSC", "--exclude-dnp",
+         # JLCPCB's BOM import does not expand ranges such as "R12-R14" (it reports those
+         # designators as missing), so write every reference out.
+         "--ref-range-delimiter", "",
          str(ROOT / "voerautomaat.kicad_sch")],
         check=True, capture_output=True, text=True)
 

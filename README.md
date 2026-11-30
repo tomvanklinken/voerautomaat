@@ -177,6 +177,29 @@ Freerouting nooit rechtstreeks met `java -jar`. De jar zelf staat niet in git
 Bestanden in `hardware/fab/`: `voerautomaat-gerbers.zip` (4 koperlagen + masker, pasta,
 silkscreen, omtrek, boorbestanden), `voerautomaat-bom.csv`, `voerautomaat-cpl.csv`.
 
+#### Proefupload bij JLCPCB op 2026-11-30 (niets in de winkelwagen gezet)
+
+De gerbers, BOM en CPL zijn één keer geüpload om de offerte en het plaatsingsvoorbeeld te bekijken.
+Wat daar anders bleek dan de tabel hieronder zegt (de tabel wordt bij de volgende layoutronde
+bijgewerkt):
+
+- **Standard PCBA is verplicht, Economic kan niet.** De ESP32-C6-MINI-1-N4 (C5736265) staat als
+  "Standard Only". Standard rekent een setup fee van $25 per zijde en JLCPCB vergroot het bord met
+  randen tot 71 × 71 mm. Offerte voor 5 stuks, zonder verzending en invoerkosten: € 154,54
+  (print € 7,32, assemblage € 147,22, waarvan onderdelen € 53,27 en "feeders loading" € 48,22).
+- **Via Covering:** bij 4 lagen is "Plugged" de standaard en is "Tented" niet te kiezen.
+- **Surface Finish:** standaard staat "HASL(with lead)" aan; "LeadFree HASL" is een keuze.
+- **Twee via's van 0,2 mm boor** (GND, door `finish_board.py` verkleind) vallen buiten de
+  standaardoptie "0.3mm/(0.4/0.45mm)". De optie eronder kost ruim € 30 extra (kleinere via,
+  verplichte 4-Wire Kelvin Test en TG155). Nog te doen: die twee via's naar 0,3 mm boor.
+- **BOM-import:** JLCPCB leest geen reeksen ("R12-R14") en plaatst niets als twee regels hetzelfde
+  LCSC-nummer hebben. `make_bom.py` en `make_fab.py` schrijven nu losse aanduidingen en één regel
+  per LCSC-nummer.
+- **Rotaties:** in het voorbeeld klopten U1, U2, U5, Q1, Q2, Q4, Q5, D1–D10, J6, Y1 en de passieve
+  onderdelen. U3 (DRV8213) en U4 (USBLC6) lagen een kwartslag verkeerd; de correctie staat in
+  `make_fab.py`, maar is nog niet opnieuw in het voorbeeld bekeken. De JST-XH-modellen lagen
+  gedraaid en verschoven; die connectoren worden vervangen door schroefklemmen.
+
 Keuzes op de bestelpagina (bronnen gelezen op 2026-11-30):
 
 | Keuze | Waarde | Bron / status |
