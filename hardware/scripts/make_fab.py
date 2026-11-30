@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import csv
 import io
-import math
+import json
 import re
 import shutil
 import subprocess
@@ -118,24 +118,34 @@ def correction(footprint: str) -> tuple[int, str]:
     return 0, "no correction known: KiCad rotation used, UNVERIFIED"
 
 
-# JLCPCB places a part by its centre; KiCad reports the footprint anchor, which for these
-# through-hole terminals is pin 1. In the second preview the models sat half a terminal off.
-# Offset from the anchor to the middle of the pin row, in footprint coordinates (mm), by pattern.
-def centre_offset(footprint: str) -> tuple[float, float]:
-    m = re.match(r"^Kefa_KF350-3\.5-(\d)P", footprint)
-    if m:
-        return (int(m.group(1)) - 1) * 3.5 / 2, 0.0
-    return 0.0, 0.0
+KICAD_PY = "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
+PAD_CENTRES = """
+import json, sys, pcbnew
+board = pcbnew.LoadBoard(sys.argv[1])
+out = {}
+for fp in board.GetFootprints():
+    xs, ys = [], []
+    for pad in fp.Pads():
+        bb = pad.GetBoundingBox()
+        xs += [bb.GetLeft(), bb.GetRight()]
+        ys += [bb.GetTop(), bb.GetBottom()]
+    if xs:
+        out[fp.GetReference()] = [pcbnew.ToMM((min(xs) + max(xs)) // 2), pcbnew.ToMM((min(ys) + max(ys)) // 2)]
+print("PADCENTRES" + json.dumps(out))
+"""
 
 
-def to_centre(x: float, y_up: float, rot_deg: float, footprint: str) -> tuple[float, float]:
-    """Move a kicad-cli position (Y pointing up, as exported) from the anchor to the part centre."""
-    dx, dy = centre_offset(footprint)
-    a = math.radians(rot_deg)
-    # KiCad board coordinates have Y pointing down and rotate counter-clockwise on screen.
-    bx = dx * math.cos(a) + dy * math.sin(a)
-    by = -dx * math.sin(a) + dy * math.cos(a)
-    return x + bx, y_up - by
+def pad_centres() -> dict[str, tuple[float, float]]:
+    """Reference -> centre of the bounding box of all pads, board coordinates in mm (Y down).
+
+    JLCPCB places a part by the centre of its pads; KiCad's position file gives the footprint
+    anchor. For most parts the two coincide, but in the previews of 2026-11-30 the screw terminals
+    (anchor on pin 1), the WROOM module (anchor at the body centre, 3 mm from the pad centre) and
+    the USB-C receptacle (1.46 mm) sat shifted by exactly that difference.
+    """
+    res = subprocess.run([KICAD_PY, "-c", PAD_CENTRES, str(BOARD)], check=True, capture_output=True, text=True)
+    line = next(ln for ln in res.stdout.splitlines() if ln.startswith("PADCENTRES"))
+    return {ref: (xy[0], xy[1]) for ref, xy in json.loads(line[len("PADCENTRES"):]).items()}
 
 
 def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
@@ -143,6 +153,7 @@ def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
               "--exclude-dnp", "-o", "/dev/stdout", str(BOARD))
     rows = list(csv.DictReader(io.StringIO(raw[raw.index("Ref"):])))
     out, rot_out = FAB / "voerautomaat-cpl.csv", FAB / "rotation-corrections.csv"
+    centres = pad_centres()
     with out.open("w", newline="") as f, rot_out.open("w", newline="") as g:
         w = csv.writer(f)
         w.writerow(["Designator", "Mid X", "Mid Y", "Rotation", "Layer"])
@@ -156,8 +167,8 @@ def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
             deg, basis = correction(fp["footprint"])
             kicad_rot = float(row["Rot"])
             rot = (kicad_rot + deg) % 360
-            x, y = to_centre(float(row["PosX"]), float(row["PosY"]), kicad_rot, fp["footprint"])
-            w.writerow([ref, f"{x:.4f}mm", f"{y:.4f}mm", f"{rot:g}", "Top"])
+            x, y_down = centres[ref]  # kicad-cli exports Y pointing up, so negate
+            w.writerow([ref, f"{x:.4f}mm", f"{-y_down:.4f}mm", f"{rot:g}", "Top"])
             r.writerow([ref, fp["footprint"], f"{kicad_rot:g}", f"{deg:+d}", f"{rot:g}", basis])
     return out, rot_out
 

@@ -235,9 +235,10 @@ Q5 (SOT-23), D1 (M7, kathodestreep), D5 (BAT54), D3/D4/D6–D10 (ESD, kathode na
 D2 (LED), Y1 (kristal), J6 (USB-C, opening naar de rand) en de schroefklemmen J1–J4 (draadopening
 naar de printrand). In de tweede upload van 2026-11-30 klopte dat alles: U1 met de antenne boven
 de inkeping, U3 en U4 met de correctie van +270°, D1 (M7) met de kathode op pad 1, en de klemmen
-met de draadopening naar de rand. De klemmen lagen daar wel een halve klem verschoven, omdat KiCad
-pin 1 als positie geeft en JLCPCB het midden verwacht; `make_fab.py` schrijft nu het midden van de
-pinrij. Die verschuiving is nog niet opnieuw in het voorbeeld gezien. In
+met de draadopening naar de rand. Wel lagen de klemmen, de module (3 mm) en de USB-C-connector (1,5 mm) daar verschoven: KiCad
+geeft het ankerpunt van de footprint door en JLCPCB plaatst op het midden van de pads.
+`make_fab.py` schrijft daarom voor elk onderdeel het midden van de pads in de CPL. In een derde
+upload dezelfde dag, bekeken in de 2D-weergave, lag alles op zijn pads. In
 `hardware/fab/rotation-corrections.csv` staat per onderdeel welke rotatiecorrectie is toegepast
 en welke niet geverifieerd is.
 
