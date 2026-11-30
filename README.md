@@ -58,8 +58,10 @@ voeding gebruikt, nooit met een IR-LED.
 
 ### Pin 1 bij het krimpen
 
-Pin 1 staat op de print aangegeven met een vierkant pad en een "1" in de silkscreen (aan de
-connectorkant, wordt in M3 zo vastgelegd). De XHP-behuizing heeft een "Circuit No.1"-markering in het
+Pin 1 staat op de print aangegeven met een vierkant pad en een "1" in de silkscreen boven de
+connector ("1:+ BAT", "1:V KNOP", "1DRV 2SIG 3COM", "J5 1:3V3"; bij MOTOR bepaalt de volgorde
+alleen de draairichting: draait de automaat de verkeerde kant op, wissel dan de twee draden in de
+stekker; de firmware heeft daar geen instelling voor). De XHP-behuizing heeft een "Circuit No.1"-markering in het
 plastic (JST-datasheet). Werkwijze die altijd klopt: steek de **lege** behuizing in de header, kijk
 welke kamer bij de "1" op de print zit, markeer die kamer met een stift, en krimp dan pas de draden.
 Voor J1: rood (BAT+) in de gemarkeerde kamer.

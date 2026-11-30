@@ -363,7 +363,8 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
 - Klaar als: DRC schoon tegen JLCPCB-regels, geen ongerouteerde netten, antenne-keepout vrij,
   gerber-zip + BOM + CPL in `hardware/fab/`.
 
-**M4 – Documentatie** (gedaan 2026-11-30: README, `docs/bringup.md`)
+**M4 – Documentatie** (gedaan 2026-11-30: README met aansluiten, flashen, instellingen, bestellen
+en bekende beperkingen; `docs/bringup.md`)
 - README (wat, aansluiten, flashen, variabelen), `docs/bringup.md` met meetpunten: slaapstroom
   ≤ 20 µA, kristal loopt, motorstroom-kalibratie, drift over 24 uur.
 
@@ -399,4 +400,6 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
    mag er dus niet van afhangen.
 4. NTP: de FortiGate, default gateway van het IoT-VLAN.
 
-Nog open: de beschikbare ruimte voor het bord in beide automaten (nodig vóór M3).
+Nog open: de beschikbare ruimte voor het bord in beide automaten. Het bord is gemaakt op het
+maximum van 45 × 55 mm dat de eigenaar opgaf; controleer vóór bestellen dat het past, inclusief
+de XH-stekkers aan de linkerrand en ≥ 15 mm vrije ruimte rond de antenne.
