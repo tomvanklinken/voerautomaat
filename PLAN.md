@@ -130,6 +130,8 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 ### 2.6 Connectoren en bord
 
 Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord plug-and-play is.
+Besloten 2026-11-30 (Tom: "Ja, JLCPCB soldeert"): JLCPCB soldeert de vier XH-headers J1–J4 mee;
+ze staan in `hardware/fab/voerautomaat-bom.csv` en `voerautomaat-cpl.csv`.
 
 | Ref | Functie | Type | Pin 1 | Pin 2 | Pin 3 |
 |---|---|---|---|---|---|

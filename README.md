@@ -76,9 +76,10 @@ Voor J1: rood (BAT+) in de gemarkeerde kamer.
 
 ### JLCPCB-assemblage en THT
 
-De XH-headers zijn THT. JLCPCB kan ze meesolderen (THT-assemblage, kost extra per soldeerpunt en
-vraagt dat de onderdelen in hun voorraad zitten; ze staan erin), of je laat ze uit de BOM en soldeert
-ze zelf. `hardware/bom.csv` markeert ze met "THT".
+De XH-headers zijn THT. Besloten op 2026-11-30: JLCPCB soldeert ze mee (THT-assemblage, kost extra
+per soldeerpunt en vraagt dat de onderdelen in hun voorraad zitten; ze staan erin). J1–J4 staan
+daarom in `hardware/fab/voerautomaat-bom.csv` en `voerautomaat-cpl.csv`; `hardware/bom.csv`
+markeert ze met "THT". Wie ze toch zelf wil solderen, haalt die vier regels uit beide bestanden.
 
 ## Firmware
 
@@ -188,7 +189,7 @@ Keuzes op de bestelpagina (bronnen gelezen op 2026-11-30):
 | Inner Copper Weight | 0,5 oz (standaard) | capabilities-pagina: 0,5 oz standaard |
 | Via Covering | Tented (standaard) | in het bord ingesteld; zie "vias in pads" hieronder |
 | Assemblage | **Economic PCBA, alleen bovenkant** (geen onderdelen aan de onderkant) | PCBA-capabilities: Economic 2/4/6 lagen, 0,8–1,6 mm, enkelzijdig, THT mogelijk, min. IC-pitch 0,4 mm (wij: 0,5 mm), geen randen/fiducials |
-| THT-headers J1–J4 (XH) | meesolderen kan ook in Economic (FAQ); kost per soldeerpunt plus handwerk per order | prijzenpagina 22-10-2026; exacte prijs pas in de offerte. Alternatief: J1–J4 uit de BOM halen en zelf solderen |
+| THT-headers J1–J4 (XH) | **laten meesolderen** (besloten 2026-11-30); kan ook in Economic (FAQ), kost per soldeerpunt plus handwerk per order | prijzenpagina 22-10-2026; exacte prijs pas in de offerte |
 | Extended parts | alle regels met `expand` in `hardware/bom.csv` (o.a. module, DRV8213, TPS7A2633, USB-C, ESD-diodes, kristal, XH-headers, 100 µF, 220 pF); Economic rekent per extended onderdeel een laadtoeslag | prijzenpagina 22-10-2026 |
 | Röntgen | DRV8213 (WQFN) en TPS7A2633 (WSON) zijn leadless; de prijzenpagina noemt röntgeninspectie voor QFN | |
 
