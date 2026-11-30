@@ -83,7 +83,7 @@ def _box_symbol(name: str, ref: str, value: str, footprint: str, datasheet: str,
 CUSTOM_SYMBOLS = {
     "DRV8213RTE": _box_symbol(
         "DRV8213RTE", "U", "DRV8213RTER",
-        "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm",
+        "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm",
         "https://www.ti.com/lit/ds/symlink/drv8213.pdf", 15.24, 22.86,
         left=[("13", "IN1", "input"), ("12", "IN2", "input"), ("14", "GAINSEL", "input"),
               ("15", "IMODE", "input"), ("16", "VREF", "input"), ("10", "TINRUSH", "output")],
@@ -94,7 +94,7 @@ CUSTOM_SYMBOLS = {
     ),
     "TPS7A2633DRV": _box_symbol(
         "TPS7A2633DRV", "U", "TPS7A2633DRVR",
-        "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm",
+        "voerautomaat:TI_DRV0006A_WSON-6_2x2mm_EP1x1.6mm",
         "https://www.ti.com/lit/ds/symlink/tps7a26.pdf", 12.7, 10.16,
         # NC and PG are tied to GND for better thermal performance (TPS7A26 datasheet, pin table).
         left=[("6", "IN", "power_in"), ("4", "EN", "input"), ("2", "NC", "passive")],
@@ -213,11 +213,11 @@ PARTS: list[Part] = []
 TEXTS: list[tuple[str, float, float, float]] = []      # text, x, y, size
 FRAMES: list[tuple[str, float, float, float, float]] = []  # title, x1, y1, x2, y2
 
-FP_R = "Resistor_SMD:R_0603_1608Metric"
-FP_C = "Capacitor_SMD:C_0603_1608Metric"
-FP_C0805 = "Capacitor_SMD:C_0805_2012Metric"
-FP_C1206 = "Capacitor_SMD:C_1206_3216Metric"
-FP_C1210 = "Capacitor_SMD:C_1210_3225Metric"
+FP_R = "voerautomaat:R_0603_1608Metric_NoSilk"
+FP_C = "voerautomaat:C_0603_1608Metric_NoSilk"
+FP_C0805 = "voerautomaat:C_0805_2012Metric_NoSilk"
+FP_C1206 = "voerautomaat:C_1206_3216Metric_NoSilk"
+FP_C1210 = "voerautomaat:C_1210_3225Metric_NoSilk"
 FP_SOT23 = "Package_TO_SOT_SMD:SOT-23"
 FP_ESD = "Diode_SMD:D_SOD-523"
 
@@ -241,8 +241,9 @@ def C(ref: str, value: str, x: float, y: float, a: str, b: str = "GND", rot: int
 
 
 def ESD(ref: str, x: float, y: float, net: str) -> None:
-    PARTS.append(Part(ref, "Device:D_TVS", "CESD7V0D5", FP_ESD, "C2991976", x, y, 90, {"1": net, "2": "GND"},
-                      "ESD 7 V standoff"))
+    # Unidirectional TVS (CESD7V0D5 datasheet p.1): cathode (pin/pad 1) on the signal, anode to GND.
+    PARTS.append(Part(ref, "Device:D_Zener", "CESD7V0D5", FP_ESD, "C2991976", x, y, 90, {"1": net, "2": "GND"},
+                      "ESD, unidirectioneel, 7 V standoff"))
 
 
 def frame(title: str, x1: float, y1: float, x2: float, y2: float) -> None:
@@ -272,7 +273,7 @@ def build() -> None:
     C("C3", "10u", 120, 50, "VSYS")
     C("C4", "100n", 130, 50, "VSYS")
     PARTS.append(Part("U2", "voerautomaat:TPS7A2633DRV", "TPS7A2633DRVR",
-                      "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm", "C2876256", 160, 40, 0,
+                      "voerautomaat:TI_DRV0006A_WSON-6_2x2mm_EP1x1.6mm", "C2876256", 160, 40, 0,
                       {"6": "VSYS", "4": "VSYS", "2": "GND", "1": "+3V3", "3": "GND", "5": "GND", "7": "GND"},
                       "500 mA, ICL >= 525 mA"))
     C("C5", "47u", 185, 50, "+3V3")
@@ -293,7 +294,7 @@ def build() -> None:
     # --- USB -----------------------------------------------------------------------------------
     frame("USB-C (flashen, voeding zonder motor)", 10, 118, 205, 190)
     PARTS.append(Part("J6", "Connector:USB_C_Receptacle_USB2.0_16P", "TYPE-C-31-M-12",
-                      "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", "C165948", 35, 150, 0,
+                      "voerautomaat:USB_C_Receptacle_HRO_TYPE-C-31-M-12_NoSilk", "C165948", 35, 150, 0,
                       {"A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS", "A5": "CC1", "B5": "CC2",
                        "A6": "USB_DP_C", "B6": "USB_DP_C", "A7": "USB_DN_C", "B7": "USB_DN_C",
                        "A8": "", "B8": "", "A1": "GND", "B1": "GND", "A12": "GND", "B12": "GND",
@@ -309,7 +310,7 @@ def build() -> None:
 
     # --- MCU -----------------------------------------------------------------------------------
     frame("ESP32-C6-MINI-1 (pinindeling PLAN.md 2.5)", 210, 12, 330, 190)
-    PARTS.append(Part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1-N4", "RF_Module:ESP32-C6-MINI-1",
+    PARTS.append(Part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1-N4", "voerautomaat:ESP32-C6-MINI-1_AntennaEdge",
                       "C5736265", 270, 90, 0, {
                           **{n: "GND" for n in ["1", "2", "11", "14"] + [str(i) for i in range(36, 54)]},
                           "3": "+3V3", **{n: "" for n in ["4", "7", "21", "32", "33", "34", "35"]},
@@ -336,13 +337,13 @@ def build() -> None:
                       {"1": "LED_N", "2": "LED_A"}, "status, actief laag"))
     for i, net in enumerate(["UART_TX", "+3V3", "GND", "VBAT", "SW3V3", "IPROPI"]):
         PARTS.append(Part(f"TP{i + 1}", "Connector:TestPoint", net.replace("+", ""),
-                          "TestPoint:TestPoint_Pad_D1.0mm", "", 290 + (i % 3) * 13, 172 + (i // 3) * 9, 0,
+                          "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk", "", 290 + (i % 3) * 13, 172 + (i // 3) * 9, 0,
                           {"1": net}, in_bom=False))
 
     # --- Motor driver --------------------------------------------------------------------------
     frame("Motordriver DRV8213RTE", 335, 12, 408, 120)
     PARTS.append(Part("U3", "voerautomaat:DRV8213RTE", "DRV8213RTER",
-                      "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm", "C31829946", 370, 55, 0,
+                      "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm", "C31829946", 370, 55, 0,
                       {"13": "MOT_IN1", "12": "MOT_IN2", "14": "GAINSEL", "15": "IMODE", "11": "GND",
                        "16": "VREF", "3": "GND", "10": "", "5": "VBAT", "2": "SW3V3", "6": "MOT_A",
                        "8": "MOT_B", "1": "IPROPI", "4": "NFAULT", "9": "GND", "7": "GND", "17": "GND"}))
@@ -391,7 +392,7 @@ def build() -> None:
     PARTS.append(Part("J4", "Connector_Generic:Conn_01x03", "KNOP",
                       "Connector_JST:JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical", "C144394", 22, 235, 180,
                       {"1": "BTN_PWR", "2": "BTN_C", "3": "GND"}, "XH-3: 1 voeding, 2 knop, 3 GND"))
-    PARTS.append(Part("D5", "Device:D_Schottky", "BAT54", "Diode_SMD:D_SOD-323", "C12744", 55, 215, 0,
+    PARTS.append(Part("D5", "Device:D_Schottky", "BAT54", "voerautomaat:LRC_SOD-323_LBAT54H", "C12744", 55, 215, 0,
                       {"1": "BTN_PWR", "2": "SW3V3"}, "sensorvoeding, blokkeert terugvoeding"))
     ESD("D6", 45, 245, "BTN_PWR")
     ESD("D7", 60, 245, "BTN_C")
@@ -481,7 +482,7 @@ def generate() -> tuple[str, dict[str, list[tuple[str, str]]]]:
         pins = symbol_pins(part.lib_id)
         sym_def = used_libs[part.lib_id]
         fp = part.footprint
-        two_pin = part.lib_id in ("Device:R", "Device:C", "Device:D_TVS", "Device:LED", "Device:D",
+        two_pin = part.lib_id in ("Device:R", "Device:C", "Device:D_Zener", "Device:LED", "Device:D",
                                   "Device:D_Schottky", "Device:Crystal", "Switch:SW_Push")
         vertical = (part.rot in (0, 180)) == (part.lib_id in ("Device:R", "Device:C"))
         if part.lib_id.startswith("Transistor_FET:"):
@@ -706,6 +707,10 @@ def main() -> None:
     fp_libs = sorted({p.footprint.split(":")[0] for p in PARTS if p.footprint})
     lines = ['(fp_lib_table', '  (version 7)']
     for lib_name in fp_libs:
+        if lib_name == "voerautomaat":
+            lines.append('  (lib (name "voerautomaat")(type "KiCad")'
+                         '(uri "${KIPRJMOD}/lib/voerautomaat.pretty")(options "")(descr "Project footprints"))')
+            continue
         lines.append(f'  (lib (name "{lib_name}")(type "KiCad")'
                      f'(uri "${{KICAD10_FOOTPRINT_DIR}}/{lib_name}.pretty")(options "")(descr ""))')
     (ROOT / "fp-lib-table").write_text("\n".join(lines + [")"]) + "\n")

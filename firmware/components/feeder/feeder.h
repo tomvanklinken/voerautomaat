@@ -240,6 +240,8 @@ class FeederComponent : public Component {
   uint32_t phase_start_ms_{0};
   bool clock_ok_{false};
   bool need_sntp_{false};
+  int64_t sntp_rtc_before_{0};
+  uint32_t sntp_ms_before_{0};
   bool want_wifi_{false};
   bool subscribed_{false};
   bool flush_marker_sent_{false};

@@ -158,7 +158,20 @@ Alle externe aansluitingen zijn JST-XH 2,5 mm (THT, verticaal), zodat het bord p
     niet afvoeren. **Niet overleefbaar gegarandeerd.** Bescherming is alleen mechanisch (XH-2 vs XH-3).
   - Uitbreidingsheader: alleen ESD-bescherming op I2C; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
-- 2 lagen, 1,6 mm, doel ≤ 45 × 55 mm, 4× M3-gat. Antenne aan de bordrand, geen koper eronder.
+- 2 lagen, 1,6 mm, **45 × 55 mm** (maximum van de eigenaar), 4× M3-gat (H1–H3 in de hoeken, H4
+  rechts onder de module) met 3,5 mm courtyard (schroefkop) en een koper-keep-out op beide lagen.
+- **Antenne:** module rechtsboven, antenne-uiteinde 0,5 mm van de bovenrand, 0,5 mm van de rechterrand.
+  Onder en naast de antenne is de print weggesneden (inkeping van 15 mm links van de module tot de
+  rechterrand, 5,8 mm diep). Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25 (antenne aan de
+  rand, ≥ 15 mm vrij naast de antenne, geen print eronder); de KiCad-footprint draagt daarnaast een
+  keep-out (geen koper, geen onderdelen, alle lagen) van exact die afmeting (±21,6 mm).
+- Alle SMD-onderdelen boven (enkelzijdige assemblage), XH-connectoren boven langs de linkerrand
+  (J1 batterij, J2 motor, J4 knop) en de onderrand (J3 sensor), USB-C op de rechterrand.
+- Silkscreen: functienaam en pin 1 / polariteit bij elke connector, jumpers met standaardstand,
+  "Voerautomaat v1". Referenties staan op F.Fab (te druk voor silkscreen op 45 × 55 mm).
+- Ontwerpregels: JLCPCB 2-laags standaard, gelezen op 2026-11-30 van
+  jlcpcb.com/capabilities/pcb-capabilities, vastgelegd in `hardware/voerautomaat.kicad_pro` en
+  `hardware/voerautomaat.kicad_dru`.
 
 ## 3. Firmware
 
@@ -334,7 +347,8 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
 
 **⏸ Review door Tom** (schema-PDF, pinindeling, schema-formaat)
 
-**M3 – Layout en productiebestanden**
+**M3 – Layout en productiebestanden** (deel 1, footprints en plaatsing: gedaan 2026-11-30;
+routering wacht op toestemming voor een autorouter)
 - Plaatsing, routering, DRC, renders (voor- en achterkant als PNG, door de bouwer zelf bekeken).
 - Klaar als: DRC schoon tegen JLCPCB-regels, geen ongerouteerde netten, antenne-keepout vrij,
   gerber-zip + BOM + CPL in `hardware/fab/`.

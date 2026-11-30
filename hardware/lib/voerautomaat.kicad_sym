@@ -24,7 +24,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm"
+		(property "Footprint" "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm"
 			(at 0 0 0)
 			(effects
 				(font
@@ -387,7 +387,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
+		(property "Footprint" "voerautomaat:TI_DRV0006A_WSON-6_2x2mm_EP1x1.6mm"
 			(at 0 0 0)
 			(effects
 				(font

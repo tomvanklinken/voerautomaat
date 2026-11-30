@@ -5,16 +5,17 @@ met stroommeting, rotatiesensor, knop voor extra voeren, deep sleep van ~10 µA.
 staan in [PLAN.md](PLAN.md); datasheetcontrole in [docs/datasheet-notes.md](docs/datasheet-notes.md),
 energiebudget in [docs/power-budget.md](docs/power-budget.md).
 
-Status: schema (M1) en firmware (M2) klaar voor review. Er is nog geen layout en niets besteld.
+Status: schema (M1) en firmware (M2) klaar; bord 45 × 55 mm geplaatst maar nog niet gerouteerd
+(M3 deel 1, renders in `docs/renders/`). Niets besteld.
 
 ## Repo
 
 | Map | Inhoud |
 |---|---|
-| `hardware/` | KiCad-project (`voerautomaat.kicad_sch`), `scripts/gen_schematic.py` (genereert het schema), `scripts/make_bom.py` (JLCPCB-BOM + voorraadcheck), `bom.csv`, `lib/` |
+| `hardware/` | KiCad-project (`voerautomaat.kicad_sch`, `voerautomaat.kicad_pcb`), `scripts/gen_schematic.py` (schema), `scripts/make_footprints.py` (projectfootprints), `scripts/gen_board.py` (bord en plaatsing, met KiCad-Python), `scripts/make_bom.py` (JLCPCB-BOM + voorraadcheck), `bom.csv`, `lib/` |
 | `firmware/` | ESPHome: `kat.yaml`, `vis.yaml`, `common/feeder.yaml`, component `components/feeder/`, host-tests in `tests/` |
 | `homeassistant/voerautomaat.yaml` | HA-package: schema/config klaarzetten (retained), sync-status, meldingen |
-| `docs/` | `schematic.pdf`, `pin-check.md`, `datasheet-notes.md`, `power-budget.md` |
+| `docs/` | `schematic.pdf`, `pin-check.md`, `footprint-check.md`, `datasheet-notes.md`, `power-budget.md`, `bringup.md`, `renders/` |
 
 ## Connectoren
 

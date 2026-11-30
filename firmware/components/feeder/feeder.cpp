@@ -880,6 +880,9 @@ void FeederComponent::loop() {
           esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
           esp_sntp_setservername(0, this->ntp_server_.c_str());
           sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
+          // RTC time and uptime before the sync, to log the drift since the previous sync.
+          this->sntp_rtc_before_ = ::time(nullptr);
+          this->sntp_ms_before_ = millis();
           esp_sntp_init();
         }
       }
@@ -891,7 +894,9 @@ void FeederComponent::loop() {
         this->need_sntp_ = false;
         if (ok) {
           this->clock_ok_ = clock_valid(::time(nullptr));
-          ESP_LOGI(TAG, "SNTP sync ok");
+          const int64_t expected = this->sntp_rtc_before_ + (millis() - this->sntp_ms_before_) / 1000;
+          const int64_t drift = ::time(nullptr) - expected;
+          ESP_LOGI(TAG, "SNTP sync ok, RTC was off by %lld s since the last sync", static_cast<long long>(drift));
         } else {
           this->record_error_("ntp_timeout");
         }

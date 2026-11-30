@@ -1018,7 +1018,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
+			(property "Footprint" "voerautomaat:TI_DRV0006A_WSON-6_2x2mm_EP1x1.6mm"
 				(at 0 0 0)
 				(effects
 					(font
@@ -4531,7 +4531,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm"
+			(property "Footprint" "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm"
 				(at 0 0 0)
 				(effects
 					(font
@@ -5238,7 +5238,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Device:D_TVS"
+		(symbol "Device:D_Zener"
 			(pin_numbers
 				(hide yes)
 			)
@@ -5261,7 +5261,7 @@
 					)
 				)
 			)
-			(property "Value" "D_TVS"
+			(property "Value" "D_Zener"
 				(at 0 -2.54 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -5293,7 +5293,7 @@
 					)
 				)
 			)
-			(property "Description" "Bidirectional transient-voltage-suppression diode"
+			(property "Description" "Zener diode"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -5304,7 +5304,7 @@
 					)
 				)
 			)
-			(property "ki_keywords" "diode TVS thyrector"
+			(property "ki_keywords" "diode"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -5326,29 +5326,12 @@
 					)
 				)
 			)
-			(symbol "D_TVS_0_1"
+			(symbol "D_Zener_0_1"
 				(polyline
 					(pts
-						(xy -2.54 1.27)
-						(xy -2.54 -1.27)
-						(xy 2.54 1.27)
-						(xy 2.54 -1.27)
-						(xy -2.54 1.27)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.508 1.27)
-						(xy 0 1.27)
-						(xy 0 -1.27)
-						(xy -0.508 -1.27)
+						(xy -1.27 -1.27)
+						(xy -1.27 1.27)
+						(xy -0.762 1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -5371,12 +5354,27 @@
 						(type none)
 					)
 				)
+				(polyline
+					(pts
+						(xy 1.27 -1.27)
+						(xy 1.27 1.27)
+						(xy -1.27 0)
+						(xy 1.27 -1.27)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
 			)
-			(symbol "D_TVS_1_1"
+			(symbol "D_Zener_1_1"
 				(pin passive line
 					(at -3.81 0 0)
 					(length 2.54)
-					(name "A1"
+					(name "K"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -5394,7 +5392,7 @@
 				(pin passive line
 					(at 3.81 0 180)
 					(length 2.54)
-					(name "A2"
+					(name "A"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -7131,7 +7129,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 44.45 52.07 0)
 			(effects
 				(font
@@ -7296,7 +7294,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1210_3225Metric"
+		(property "Footprint" "voerautomaat:C_1210_3225Metric_NoSilk"
 			(at 62.23 49.53 0)
 			(effects
 				(font
@@ -7461,7 +7459,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 72.39 49.53 0)
 			(effects
 				(font
@@ -7762,7 +7760,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 91.44 52.07 0)
 			(effects
 				(font
@@ -8047,7 +8045,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "voerautomaat:C_0805_2012Metric_NoSilk"
 			(at 119.38 49.53 0)
 			(effects
 				(font
@@ -8203,7 +8201,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 129.54 49.53 0)
 			(effects
 				(font
@@ -8359,7 +8357,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm"
+		(property "Footprint" "voerautomaat:TI_DRV0006A_WSON-6_2x2mm_EP1x1.6mm"
 			(at 160.02 39.37 0)
 			(effects
 				(font
@@ -8829,7 +8827,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
+		(property "Footprint" "voerautomaat:C_1206_3216Metric_NoSilk"
 			(at 185.42 49.53 0)
 			(effects
 				(font
@@ -9030,7 +9028,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+		(property "Footprint" "voerautomaat:C_0805_2012Metric_NoSilk"
 			(at 195.58 49.53 0)
 			(effects
 				(font
@@ -9376,7 +9374,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 30.48 83.82 0)
 			(effects
 				(font
@@ -9677,7 +9675,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 69.85 83.82 0)
 			(effects
 				(font
@@ -9788,7 +9786,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 85.09 96.52 0)
 			(effects
 				(font
@@ -9944,7 +9942,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 95.25 96.52 0)
 			(effects
 				(font
@@ -10100,7 +10098,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 129.54 91.44 0)
 			(effects
 				(font
@@ -10265,7 +10263,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12"
+		(property "Footprint" "voerautomaat:USB_C_Receptacle_HRO_TYPE-C-31-M-12_NoSilk"
 			(at 35.56 149.86 0)
 			(effects
 				(font
@@ -10673,7 +10671,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 74.93 165.1 0)
 			(effects
 				(font
@@ -10829,7 +10827,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 85.09 165.1 0)
 			(effects
 				(font
@@ -11241,7 +11239,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 160.02 144.78 0)
 			(effects
 				(font
@@ -11352,7 +11350,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 160.02 157.48 0)
 			(effects
 				(font
@@ -11463,7 +11461,7 @@
 				)
 			)
 		)
-		(property "Footprint" "RF_Module:ESP32-C6-MINI-1"
+		(property "Footprint" "voerautomaat:ESP32-C6-MINI-1_AntennaEdge"
 			(at 270.51 90.17 0)
 			(effects
 				(font
@@ -12351,7 +12349,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 299.72 49.53 0)
 			(effects
 				(font
@@ -12681,7 +12679,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 218.44 54.61 0)
 			(effects
 				(font
@@ -12837,7 +12835,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 232.41 54.61 0)
 			(effects
 				(font
@@ -12993,7 +12991,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 222.25 119.38 0)
 			(effects
 				(font
@@ -13149,7 +13147,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 232.41 129.54 0)
 			(effects
 				(font
@@ -13461,7 +13459,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 250.19 154.94 0)
 			(effects
 				(font
@@ -13773,7 +13771,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 299.72 139.7 0)
 			(effects
 				(font
@@ -13938,7 +13936,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 314.96 139.7 0)
 			(effects
 				(font
@@ -14214,7 +14212,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 289.56 171.45 0)
 			(effects
 				(font
@@ -14291,7 +14289,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 303.53 171.45 0)
 			(effects
 				(font
@@ -14413,7 +14411,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 316.23 171.45 0)
 			(effects
 				(font
@@ -14535,7 +14533,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 289.56 181.61 0)
 			(effects
 				(font
@@ -14612,7 +14610,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 303.53 181.61 0)
 			(effects
 				(font
@@ -14689,7 +14687,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+		(property "Footprint" "voerautomaat:TestPoint_Pad_D1.0mm_NoSilk"
 			(at 316.23 181.61 0)
 			(effects
 				(font
@@ -14766,7 +14764,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:WQFN-16-1EP_3x3mm_P0.5mm_EP1.68x1.68mm"
+		(property "Footprint" "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm"
 			(at 369.57 54.61 0)
 			(effects
 				(font
@@ -15459,7 +15457,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 345.44 95.25 0)
 			(effects
 				(font
@@ -15624,7 +15622,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 355.6 95.25 0)
 			(effects
 				(font
@@ -15780,7 +15778,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 368.3 95.25 0)
 			(effects
 				(font
@@ -15891,7 +15889,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 378.46 95.25 0)
 			(effects
 				(font
@@ -16047,7 +16045,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 389.89 95.25 0)
 			(effects
 				(font
@@ -16212,7 +16210,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 345.44 21.59 0)
 			(effects
 				(font
@@ -16368,7 +16366,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 345.44 35.56 0)
 			(effects
 				(font
@@ -16524,7 +16522,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 400.05 95.25 0)
 			(effects
 				(font
@@ -16635,7 +16633,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 400.05 72.39 0)
 			(effects
 				(font
@@ -17020,7 +17018,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 359.41 139.7 0)
 			(effects
 				(font
@@ -17227,7 +17225,7 @@
 		(uuid "130526e4-48db-5eb9-81f8-34c1e403d43c")
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 384.81 149.86 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -17278,7 +17276,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 384.81 149.86 0)
 			(effects
 				(font
@@ -17416,7 +17414,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 359.41 160.02 0)
 			(effects
 				(font
@@ -17536,7 +17534,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 359.41 171.45 0)
 			(effects
 				(font
@@ -17632,7 +17630,7 @@
 		(uuid "140edabc-f28f-52f4-859b-a18d2aa6f0ff")
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 389.89 177.8 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -17683,7 +17681,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 389.89 177.8 0)
 			(effects
 				(font
@@ -17821,7 +17819,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 345.44 185.42 0)
 			(effects
 				(font
@@ -18199,7 +18197,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 384.81 204.47 0)
 			(effects
 				(font
@@ -18726,7 +18724,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Diode_SMD:D_SOD-323"
+		(property "Footprint" "voerautomaat:LRC_SOD-323_LBAT54H"
 			(at 54.61 214.63 0)
 			(effects
 				(font
@@ -18822,7 +18820,7 @@
 		(uuid "615ea2da-95c4-5d64-954b-f41a49140f39")
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 44.45 245.11 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -18873,7 +18871,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 44.45 245.11 0)
 			(effects
 				(font
@@ -18987,7 +18985,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 59.69 245.11 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -19038,7 +19036,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 59.69 245.11 0)
 			(effects
 				(font
@@ -19176,7 +19174,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 80.01 222.25 0)
 			(effects
 				(font
@@ -19341,7 +19339,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 95.25 234.95 0)
 			(effects
 				(font
@@ -19461,7 +19459,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+		(property "Footprint" "voerautomaat:C_0603_1608Metric_NoSilk"
 			(at 110.49 250.19 0)
 			(effects
 				(font
@@ -19893,7 +19891,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 199.39 222.25 0)
 			(effects
 				(font
@@ -20049,7 +20047,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "voerautomaat:R_0603_1608Metric_NoSilk"
 			(at 212.09 222.25 0)
 			(effects
 				(font
@@ -20181,7 +20179,7 @@
 		(uuid "1f37dbd6-531b-5b0d-a15d-93ba08d4b8ae")
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 199.39 251.46 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -20232,7 +20230,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 199.39 251.46 0)
 			(effects
 				(font
@@ -20346,7 +20344,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:D_TVS")
+		(lib_id "Device:D_Zener")
 		(at 212.09 251.46 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -20397,7 +20395,7 @@
 				hide
 			)
 		)
-		(property "Note" "ESD 7 V standoff"
+		(property "Note" "ESD, unidirectioneel, 7 V standoff"
 			(at 212.09 251.46 0)
 			(effects
 				(font
