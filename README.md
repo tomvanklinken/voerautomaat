@@ -216,9 +216,13 @@ gelezen op 2026-11-30.
 
 Offerte van de proefupload (5 stuks, MINI-module, XH-headers, Standard PCBA, zonder verzending en
 invoerkosten): € 154,54 (print € 7,32, assemblage € 147,22, waarvan onderdelen € 53,27, "feeders
-loading" € 48,22 voor 16 extended regels, setup € 23,56, stencil € 7,57, röntgen € 7,55). Met de
-WROOM, Economic en 12 extended regels hoort dat lager uit te vallen; de nieuwe offerte volgt pas
-bij de volgende upload.
+loading" € 48,22 voor 16 extended regels, setup € 23,56, stencil € 7,57, röntgen € 7,55). 
+
+Offerte van de tweede upload op 2026-11-30 (5 stuks, WROOM-module, schroefklemmen, Economic PCBA,
+zonder verzending en invoerkosten): **€ 105,70** (print € 7,32, assemblage € 98,38, waarvan
+onderdelen € 54,33, "extended components fee" € 28,27, setup € 7,54, stencil € 1,42,
+handsoldeerwerk € 3,30, SMT € 1,89, manual assembly € 0,79, nitrogen reflow € 0,83). Alle 36
+BOM-regels werden zonder waarschuwing geselecteerd. Kortingsbonnen zijn hier niet in verwerkt.
 
 BOM-import: JLCPCB leest geen reeksen ("R12-R14") en plaatst niets als twee regels hetzelfde
 LCSC-nummer hebben; `make_bom.py` en `make_fab.py` schrijven daarom losse aanduidingen en één
@@ -229,10 +233,11 @@ placement" preview) op de bestelpagina van JLCPCB de oriëntatie van: U1 (ESP32-
 naar de inkeping), U3 (DRV8213, pin 1), U2 (TPS7A2633, pin 1), U4 en U5 (SOT-23-6/-5), Q1, Q2, Q4,
 Q5 (SOT-23), D1 (M7, kathodestreep), D5 (BAT54), D3/D4/D6–D10 (ESD, kathode naar het signaal),
 D2 (LED), Y1 (kristal), J6 (USB-C, opening naar de rand) en de schroefklemmen J1–J4 (draadopening
-naar de printrand; nog nooit in het voorbeeld gezien). In de proefupload (met de MINI en de S1M)
-klopten U2, U5, Q1, Q2, Q4, Q5, D2–D10, J6, Y1 en de passieve onderdelen; U3 en U4 lagen een
-kwartslag verkeerd en hebben nu een correctie die nog opnieuw bekeken moet worden (RE-CHECK). U1
-(nu de WROOM) en D1 (nu de M7) zijn andere onderdelen en dus weer niet geverifieerd. In
+naar de printrand). In de tweede upload van 2026-11-30 klopte dat alles: U1 met de antenne boven
+de inkeping, U3 en U4 met de correctie van +270°, D1 (M7) met de kathode op pad 1, en de klemmen
+met de draadopening naar de rand. De klemmen lagen daar wel een halve klem verschoven, omdat KiCad
+pin 1 als positie geeft en JLCPCB het midden verwacht; `make_fab.py` schrijft nu het midden van de
+pinrij. Die verschuiving is nog niet opnieuw in het voorbeeld gezien. In
 `hardware/fab/rotation-corrections.csv` staat per onderdeel welke rotatiecorrectie is toegepast
 en welke niet geverifieerd is.
 

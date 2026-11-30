@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 import shutil
 import subprocess
@@ -44,18 +45,21 @@ PREVIEW = "JLCPCB placement preview 2026-11-30"
 ROTATION_TABLE = [
     # With the generic +180 the USBLC6-2SC6 model (C7519) lay a quarter turn off, leads on the
     # sides without pads. +270 is derived from that picture and has not been seen in a preview yet.
-    (r"^SOT-23-6$", 270, f"{PREVIEW}: +180 was a quarter turn off; +270 derived, RE-CHECK"),
+    (r"^SOT-23-6$", 270, f"{PREVIEW}: +180 was a quarter turn off; +270 confirmed in the second preview that day"),
     # DRV8213RTER model (C31829946): pin-1 dot was a quarter turn from the silkscreen mark.
-    (r"^TI_RTE0016C_WQFN-16", 270, f"{PREVIEW}: +0 was a quarter turn off; +270 derived, RE-CHECK"),
+    (r"^TI_RTE0016C_WQFN-16", 270, f"{PREVIEW}: +0 was a quarter turn off; +270 confirmed in the second preview that day"),
+    # Second preview (WROOM board): KF350 terminals lay with the wire entry toward the board edge,
+    # the WROOM with its antenna over the notch, the M7 with its cathode band on pad 1.
+    (r"^Kefa_KF350-3\.5-", 0, f"KiCad rotation, wire entry seen facing the board edge in {PREVIEW} (second upload)"),
+    (r"^ESP32-C6-WROOM-1", 0, f"KiCad rotation, antenna seen over the notch in {PREVIEW} (second upload)"),
+    (r"^D_SMA$", 0, f"KiCad rotation, cathode band seen on pad 1 in {PREVIEW} (second upload, M7)"),
     # SOT-23 (AO3401A, 2N7002) and SOT-23-5 (SN74LVC1G17): table value, seen correct in the preview.
     (r"^SOT-23", 180, f"Fabrication Toolkit table '^SOT-23' +180, confirmed in {PREVIEW}"),
 ]
 # Footprints whose KiCad rotation was seen correct in the preview without a correction (pin-1 dot
-# or cathode mark on the right pad; two-terminal passives lying along their pads). The THT screw
-# terminals J1-J4 (Kefa KF350) are deliberately not here: not yet seen in a preview (the JST XH
-# headers they replace sat rotated and shifted there).
-# After the preview U1 became the ESP32-C6-WROOM-1 and D1 (D_SMA) became the M7 (C95872): both
-# are different JLCPCB part models, so they are UNVERIFIED again.
+# or cathode mark on the right pad; two-terminal passives lying along their pads). Parts that
+# changed after the first preview (screw terminals, WROOM module, M7) have their own entry in
+# ROTATION_TABLE, checked in the second upload.
 PREVIEW_OK = [
     r"^ESP32-C6-MINI-1", r"^TI_DRV0006A_WSON-6", r"^D_SOD-523$", r"^LRC_SOD-323",
     r"^LED_0603", r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12", r"^Crystal_SMD_3215", r"^SW_Push_1P1T_XKB_TS-1187A",
@@ -114,6 +118,26 @@ def correction(footprint: str) -> tuple[int, str]:
     return 0, "no correction known: KiCad rotation used, UNVERIFIED"
 
 
+# JLCPCB places a part by its centre; KiCad reports the footprint anchor, which for these
+# through-hole terminals is pin 1. In the second preview the models sat half a terminal off.
+# Offset from the anchor to the middle of the pin row, in footprint coordinates (mm), by pattern.
+def centre_offset(footprint: str) -> tuple[float, float]:
+    m = re.match(r"^Kefa_KF350-3\.5-(\d)P", footprint)
+    if m:
+        return (int(m.group(1)) - 1) * 3.5 / 2, 0.0
+    return 0.0, 0.0
+
+
+def to_centre(x: float, y_up: float, rot_deg: float, footprint: str) -> tuple[float, float]:
+    """Move a kicad-cli position (Y pointing up, as exported) from the anchor to the part centre."""
+    dx, dy = centre_offset(footprint)
+    a = math.radians(rot_deg)
+    # KiCad board coordinates have Y pointing down and rotate counter-clockwise on screen.
+    bx = dx * math.cos(a) + dy * math.sin(a)
+    by = -dx * math.sin(a) + dy * math.cos(a)
+    return x + bx, y_up - by
+
+
 def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
     raw = run("pcb", "export", "pos", "--side", "front", "--format", "csv", "--units", "mm",
               "--exclude-dnp", "-o", "/dev/stdout", str(BOARD))
@@ -132,7 +156,8 @@ def cpl(info: dict[str, dict[str, str]]) -> tuple[Path, Path]:
             deg, basis = correction(fp["footprint"])
             kicad_rot = float(row["Rot"])
             rot = (kicad_rot + deg) % 360
-            w.writerow([ref, f"{float(row['PosX']):.4f}mm", f"{float(row['PosY']):.4f}mm", f"{rot:g}", "Top"])
+            x, y = to_centre(float(row["PosX"]), float(row["PosY"]), kicad_rot, fp["footprint"])
+            w.writerow([ref, f"{x:.4f}mm", f"{y:.4f}mm", f"{rot:g}", "Top"])
             r.writerow([ref, fp["footprint"], f"{kicad_rot:g}", f"{deg:+d}", f"{rot:g}", basis])
     return out, rot_out
 
