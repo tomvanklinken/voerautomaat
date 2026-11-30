@@ -11,7 +11,7 @@ Elke stap heeft een **pass-criterium**; noteer de meetwaarden in een tabel per b
 | TP2 | +3V3 | rail van de LDO |
 | TP3 | GND | massa voor de scoop |
 | TP4 | VBAT (na ompoolbeveiliging Q1) | batterijspanning op het bord |
-| TP5 | SW3V3 (GPIO14) | geschakelde 3,3 V: hoog alleen als de ESP wakker is en de motor/meting nodig heeft |
+| TP5 | SW3V3 (GPIO10) | geschakelde 3,3 V: hoog alleen als de ESP wakker is en de motor/meting nodig heeft |
 | TP6 | IPROPI | motorstroom: V = I × AIPROPI × 3,6 kΩ (vol 1,1 V) |
 
 ## 0. Voor de eerste spanning

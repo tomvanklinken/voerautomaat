@@ -7,12 +7,12 @@ bring-up (`docs/bringup.md`, M4) moet de slaapstroom meten.
 ## 1. Slaapstroom (doel ≤ 20 µA aan de batterij)
 
 Toestand: ESP32-C6 in deep sleep met RTC-timer en 32 kHz-kristal, wekbron knop (ext1), `SW3V3`
-(GPIO14) laag via 100 kΩ, dus driver-VCC, sensorvoeding, VREF-deler, batterijdeler en pull-ups
+(GPIO10) laag via 100 kΩ, dus driver-VCC, sensorvoeding, VREF-deler, batterijdeler en pull-ups
 voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ laststroom + Iq.
 
 | Onderdeel | Net | Typ (µA) | Max (µA) | Bron / opmerking |
 |---|---|---|---|---|
-| ESP32-C6-MINI-1 deep sleep | 3V3 | 7 | **ONBEKEND** | module p.28 tabel 6-8, alleen typ |
+| ESP32-C6-WROOM-1 deep sleep | 3V3 | 7 | **ONBEKEND** | WROOM-1-datasheet v1.4 tabel 6-8, alleen typ (MINI: ook 7 typ) |
 | idem, extra voor 32 kHz-kristal | 3V3 | 1 | **ONBEKEND** | IDF `system_time.rst` "by 1 µA" |
 | TPS7A2633 IGND (IOUT ≈ 10 µA) | VSYS | 2 | 4,5 | TI TPS7A26 p.5 (bij 0 mA; bij 1 mA al 15 µA typ — tussenwaarde niet gegeven) |
 | DRV8213 VM-slaapstroom, VCC = 0 | VBAT | 0,01 | 0,02 | TI p.6 gemeten met VCC = 3,3 V in sleep; met VCC = 0 **niet gespecificeerd** |

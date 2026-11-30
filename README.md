@@ -5,7 +5,7 @@ met stroommeting, rotatiesensor, knop voor extra voeren, deep sleep van ~10 µA.
 staan in [PLAN.md](PLAN.md); datasheetcontrole in [docs/datasheet-notes.md](docs/datasheet-notes.md),
 energiebudget in [docs/power-budget.md](docs/power-budget.md).
 
-Status: schema (M1), firmware (M2) en bord (M3: 4 lagen, 45 × 55 mm, gerouteerd, DRC schoon,
+Status: schema (M1), firmware (M2) en bord (M3: 4 lagen, 45 × 60 mm, gerouteerd, DRC schoon,
 productiebestanden in `hardware/fab/`) klaar. Niets besteld; eerst review van de layout door Tom.
 
 ## Repo
@@ -138,7 +138,7 @@ Bekend gedrag: na een batterijwissel kent het bord de tijd niet. Zonder wifi voe
 
 ## Bord en productiebestanden
 
-**4 lagen, 1,6 mm, 45 × 55 mm**, alle onderdelen aan de bovenkant.
+**4 lagen, 1,6 mm, 45 × 60 mm**, ESP32-C6-WROOM-1-N8, alle onderdelen aan de bovenkant.
 
 | Laag | Inhoud |
 |---|---|
@@ -201,23 +201,24 @@ gelezen op 2026-11-30.
 | Keuze | Waarde | Bron / status |
 |---|---|---|
 | Layers | **4** | ontwerp |
-| Dimensions | 45 × 55 mm (inkeping voor de antenne zit in de omtrek) | ontwerp |
+| Dimensions | **45 × 60 mm** (inkeping voor de antenne zit in de omtrek) | ontwerp (5 mm hoger dan eerst, voor de WROOM-module) |
 | PCB Thickness | **1,6 mm** | ontwerp |
 | Impedance Control / stack-up | **geen eisen; standaardopbouw** (JLC04161H-7628: 7628-prepreg 0,21 mm, kern 1,065 mm, binnenkoper 0,5 oz) | impedance-pagina; het ontwerp gebruikt geen gecontroleerde impedantie |
 | Outer / Inner Copper Weight | 1 oz / 0,5 oz (standaard) | ontwerpregels gaan uit van 1 oz buiten; capabilities-pagina: 0,5 oz binnen standaard |
-| Via Covering | **Plugged** (bij 4 lagen de standaard; "Tented" is niet te kiezen) | proefupload |
+| Via Covering | **Plugged** (bij 4 lagen de standaard; "Tented" is niet te kiezen) | proefupload (met Standard PCBA; met Economic nog niet gezien) |
 | Min. via hole / diameter | **0.3mm/(0.4/0.45mm)** (standaardoptie) | proefupload; de optie eronder kost ruim € 30 extra op 5 stuks (kleinere via, verplichte 4-Wire Kelvin Test en TG155). Het bord heeft geen via met een boor onder 0,3 mm of een pad onder 0,45 mm; een DRC-regel in `voerautomaat.kicad_dru` bewaakt dat |
-| Surface Finish | **LeadFree HASL** (standaard staat "HASL(with lead)" aan) | proefupload; loodvrij is een keuze, niet verplicht |
-| Assemblage | **Standard PCBA, alleen bovenkant** | proefupload: de ESP32-C6-MINI-1-N4 (C5736265) is "Standard Only", Economic kan dus niet. Standard rekent een setup fee van $25 per zijde |
-| Randen, fiducials, tooling holes | **niets zelf toevoegen** | Standard vereist ze (PCBA-capabilities: edge rails en fiducials "Necessary"). JLCPCB vergroot het bord met randen tot 71 × 71 mm (proefupload); volgens JLCPCB's artikel "Specifications for Adding Process Edges and Positioning Holes" komen bij "Panel by JLCPCB" met randen de fiducials en tooling holes standaard op die randen, en de assemblagevoorwaarden zeggen dat JLCPCB ze toevoegt als ze ontbreken. Alleen een zelf aangeleverd paneel moet ze zelf bevatten |
-| THT-klemmen J1–J4 (KF350) | **laten meesolderen** (Tom: "Ja, JLCPCB soldeert", gold voor de XH-headers; overgenomen voor de schroefklemmen) | PCBA-capabilities: THT in Standard, golfsolderen; prijs per soldeerpunt pas in de offerte |
-| Extended parts | alle regels met `expand` in `hardware/bom.csv` (o.a. module, DRV8213, TPS7A2633, USB-C, ESD-diodes, kristal, schroefklemmen, 100 µF, 220 pF) | per extended onderdeel een laadtoeslag ("feeders loading") |
+| Surface Finish | **LeadFree HASL** (standaard staat "HASL(with lead)" aan) | proefupload (met Standard); welke afwerking Economic bij 4 lagen toestaat, zegt de capabilities-pagina niet ("limited by specific options"): **niet geverifieerd**, kijk op de bestelpagina |
+| Assemblage | **Economic PCBA, alleen bovenkant** | Kan sinds de overstap op de ESP32-C6-WROOM-1-N8 (C5366877): volgens JLCPCB's onderdelenpagina "Economic and Standard" (gezien bij de kostenronde; de MINI was "Standard Only", proefupload). In de onderdelen-API heeft elke BOM-regel `componentProductType` = 0, de MINI had 2 (één datapunt, dus alleen ondersteunend). Economic-grenzen (PCBA-capabilities, 2026-11-30): 2/4/6 lagen, 0,8–1,6 mm dik, enkelzijdig, standaardopbouw, kleinste onderdeel 0402, IC-pitch ≥ 0,4 mm (wij: 0,5 mm DRV8213), paneel 10 × 10 tot 250 × 250 mm (wij: 45 × 60) |
+| Randen, fiducials, tooling holes | **niets toevoegen** | PCBA-capabilities: bij Economic "Not necessary" |
+| THT-klemmen J1–J4 (KF350) | **laten meesolderen** (Tom: "Ja, JLCPCB soldeert", gold voor de XH-headers; overgenomen voor de schroefklemmen) | PCBA-capabilities: THT ook in Economic ("Single sided placement (SMT/Thru-hole)"); prijs per soldeerpunt pas in de offerte |
+| Extended parts | 12 regels: C1, ESD-diodes, D5, J1/J2, J3/J4, J6, U1, U2, U3, U4, U5, Y1. R17 en R22 zijn "Preferred Extended": volgens JLCPCB's PCBA-FAQ geen laadtoeslag in Economic | prijzenpagina (bijgewerkt 22-10-2026): Economic "Feeder Loading $3.07 Extend"; zie de onderdelentabel in het verslag van de kostenronde (`docs/datasheet-notes.md` §15) |
 | Röntgen | DRV8213 (WQFN) en TPS7A2633 (WSON) zijn leadless | |
 
-Offerte van de proefupload (5 stuks, nog met de XH-headers, zonder verzending en invoerkosten):
-€ 154,54 (print € 7,32, assemblage € 147,22, waarvan onderdelen € 53,27 en "feeders loading"
-€ 48,22). De schroefklemmen veranderen dat bedrag; de nieuwe offerte volgt pas bij de volgende
-upload.
+Offerte van de proefupload (5 stuks, MINI-module, XH-headers, Standard PCBA, zonder verzending en
+invoerkosten): € 154,54 (print € 7,32, assemblage € 147,22, waarvan onderdelen € 53,27, "feeders
+loading" € 48,22 voor 16 extended regels, setup € 23,56, stencil € 7,57, röntgen € 7,55). Met de
+WROOM, Economic en 12 extended regels hoort dat lager uit te vallen; de nieuwe offerte volgt pas
+bij de volgende upload.
 
 BOM-import: JLCPCB leest geen reeksen ("R12-R14") en plaatst niets als twee regels hetzelfde
 LCSC-nummer hebben; `make_bom.py` en `make_fab.py` schrijven daarom losse aanduidingen en één
@@ -226,11 +227,12 @@ regel per LCSC-nummer.
 **Verplichte stap vóór betalen:** controleer in het plaatsingsvoorbeeld (DFM/"component
 placement" preview) op de bestelpagina van JLCPCB de oriëntatie van: U1 (ESP32-C6-module: antenne
 naar de inkeping), U3 (DRV8213, pin 1), U2 (TPS7A2633, pin 1), U4 en U5 (SOT-23-6/-5), Q1, Q2, Q4,
-Q5 (SOT-23), D1 (S1M, kathodestreep), D5 (BAT54), D3/D4/D6–D10 (ESD, kathode naar het signaal),
+Q5 (SOT-23), D1 (M7, kathodestreep), D5 (BAT54), D3/D4/D6–D10 (ESD, kathode naar het signaal),
 D2 (LED), Y1 (kristal), J6 (USB-C, opening naar de rand) en de schroefklemmen J1–J4 (draadopening
-naar de printrand; nog nooit in het voorbeeld gezien). In de proefupload klopten U1, U2, U5, Q1,
-Q2, Q4, Q5, D1–D10, J6, Y1 en de passieve onderdelen; U3 en U4 lagen een kwartslag verkeerd en
-hebben nu een correctie die nog opnieuw bekeken moet worden (RE-CHECK). In
+naar de printrand; nog nooit in het voorbeeld gezien). In de proefupload (met de MINI en de S1M)
+klopten U2, U5, Q1, Q2, Q4, Q5, D2–D10, J6, Y1 en de passieve onderdelen; U3 en U4 lagen een
+kwartslag verkeerd en hebben nu een correctie die nog opnieuw bekeken moet worden (RE-CHECK). U1
+(nu de WROOM) en D1 (nu de M7) zijn andere onderdelen en dus weer niet geverifieerd. In
 `hardware/fab/rotation-corrections.csv` staat per onderdeel welke rotatiecorrectie is toegepast
 en welke niet geverifieerd is.
 
@@ -249,12 +251,12 @@ en welke niet geverifieerd is.
     over ~1,5 mm (VBAT) en ~1,9 mm (OUT1/OUT2) met 0,3 mm; breder past niet tussen de pinnen.
   - Vias in de thermische pads van DRV8213, TPS7A2633 en de module zijn open (zoals de datasheets
     tonen); JLCPCB vult ze niet tenzij je dat apart bestelt.
-  - Enkele signalen maken een omweg, vooral op B.Cu: I2C_SDA ~71 mm, UART_TX ~70 mm en
-    SENS_DRIVE ~61 mm (module rechtsboven naar J5/J3 linksonder). Langzame signalen boven een
-    ononderbroken GND-vlak; niet mooi, wel onschuldig. De GND-pours op F.Cu en B.Cu zijn daardoor
-    in stukken; ze zijn allemaal met vias aan In1 verbonden (DRC: 0 onverbonden).
-  - Eén kort stukje VREF (0,6 mm) is 0,15 mm breed in plaats van 0,2 mm (past anders niet langs
-    R17); VREF is een gelijkspanningsreferentie zonder stroom.
+  - Enkele signalen maken een omweg: NFAULT ~72 mm, I2C_SDA ~68 mm, SENS_DRIVE ~57 mm (module
+    rechtsboven naar driver, J5 en J3 links en onder). Langzame signalen boven een ononderbroken
+    GND-vlak; niet mooi, wel onschuldig. De GND-pours op F.Cu en B.Cu zijn daardoor in stukken; ze
+    zijn allemaal met vias aan In1 verbonden (DRC: 0 onverbonden).
+  - Een paar sporen van de rechterkolom van de module lopen op F.Cu onder de module door naar
+    links (de module heeft daar alleen soldeermasker, en In1 eronder is massief GND).
   - Het VBAT-vlak op In2 hangt maar aan twee vias; de motorstroom loopt in de 1,0 mm-sporen boven.
 - **Niet geverifieerd:** LED-polariteit (Kento-tekening), land pattern van de SOT-23-FET's en
   MLCC's (staat niet in die datasheets), rotaties zonder bron (zie rotation-corrections.csv),

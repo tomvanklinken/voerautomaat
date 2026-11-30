@@ -1,10 +1,10 @@
-ERC report (2026-11-30T18:52:14, Encoding UTF8)
+ERC report (2026-11-30T19:44:02, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
 [pin_to_pin]: Pins of type Bidirectional and Power output are connected
     ; warning
-    @(285.75 mm, 82.55 mm): Symbol U1 Pin 19 [IO14, Bidirectional, Line]
+    @(247.65 mm, 104.14 mm): Symbol U1 Pin 11 [IO10, Bidirectional, Line]
     @(187.96 mm, 261.62 mm): Symbol #FLG05 Pin 1 [Power output, Line]
 
  ** ERC messages: 1  Errors 0  Warnings 1

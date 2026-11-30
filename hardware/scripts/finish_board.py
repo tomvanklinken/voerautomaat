@@ -34,8 +34,8 @@ def mm(v: float) -> int:
 
 
 # Exposed / ground pads where vias belong in the pad (datasheet layouts): DRV8213 EP, TPS7A26 EP,
-# ESP32-C6-MINI-1 ground pads.
-VIA_IN_PAD_OK = {("U3", "17"), ("U2", "7"), ("U1", "49"), ("U1", "50"), ("U1", "51"), ("U1", "52"), ("U1", "53")}
+# ESP32-C6-WROOM-1 ground pad (EPAD, pin 29).
+VIA_IN_PAD_OK = {("U3", "17"), ("U2", "7"), ("U1", "29")}
 
 
 def clear_of_smd_pads(board: pcbnew.BOARD, p: pcbnew.VECTOR2I, hole_only: bool = False) -> bool:

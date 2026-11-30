@@ -54,8 +54,10 @@ ROTATION_TABLE = [
 # or cathode mark on the right pad; two-terminal passives lying along their pads). The THT screw
 # terminals J1-J4 (Kefa KF350) are deliberately not here: not yet seen in a preview (the JST XH
 # headers they replace sat rotated and shifted there).
+# After the preview U1 became the ESP32-C6-WROOM-1 and D1 (D_SMA) became the M7 (C95872): both
+# are different JLCPCB part models, so they are UNVERIFIED again.
 PREVIEW_OK = [
-    r"^ESP32-C6-MINI-1", r"^TI_DRV0006A_WSON-6", r"^D_SMA$", r"^D_SOD-523$", r"^LRC_SOD-323",
+    r"^ESP32-C6-MINI-1", r"^TI_DRV0006A_WSON-6", r"^D_SOD-523$", r"^LRC_SOD-323",
     r"^LED_0603", r"^USB_C_Receptacle_HRO_TYPE-C-31-M-12", r"^Crystal_SMD_3215", r"^SW_Push_1P1T_XKB_TS-1187A",
     r"^[RC]_(0603|0805|1206|1210)_",
 ]

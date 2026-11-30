@@ -185,6 +185,49 @@ def kf350(poles: int) -> list:
     return sexpr.parse("\n".join(items) + ")")
 
 
+def esp32_c6_wroom1() -> list:
+    """ESP32-C6-WROOM-1 (Espressif datasheet v1.4, fig. 11-1 land pattern and table 3-1). KiCad 10
+    has no C6-WROOM footprint; the ESP32-S3-WROOM-1 footprint has the same frame (18 x 25.5 mm,
+    side pads 1.5 x 0.9 at x = +-8.75, pitch 1.27, pin 1 at y = -5.26, antenna keep-out x +-24,
+    y up to -6.75), which matches fig. 11-1 dimension by dimension (pad 1 is 7.49 below the
+    module top, pads 0.5 beyond the module edge, columns 17.5 apart). Changes against it:
+      - the S3 bottom row (pads 15-26) does not exist on the C6: removed;
+      - S3 right column 27..40 (bottom to top) becomes C6 15..28;
+      - EPAD: the C6 has a 3.3 x 3.3 ground pad made of 3 x 3 squares of 0.8 mm (pitch 1.25),
+        centre 7.495 right of the left pad column and 12.29 above the module bottom, i.e. at
+        (-1.255, 0.46); the S3 exposed pad and its via holes are replaced by those nine pads
+        "29" (vias are added on the board, in the gaps the datasheet marks).
+    The 3D model is the S3-WROOM-1 (same body), so renders are approximate."""
+    fp = load("RF_Module", "ESP32-S3-WROOM-1")
+    retitle(fp, "ESP32-C6-WROOM-1", "ESP32-C6-WROOM-1 (Espressif datasheet v1.4 fig. 11-1), 28 pads + EPAD")
+    out = []
+    for item in fp:
+        if isinstance(item, list) and item and item[0] == "pad":
+            num = str(item[1])
+            if num.isdigit() and 15 <= int(num) <= 26:
+                continue
+            if num in ("41", ""):  # S3 exposed pad, its vias and its paste windows
+                continue
+            if num.isdigit() and 27 <= int(num) <= 40:
+                item[1] = str(int(num) - 12)
+        out.append(item)
+    fp[:] = out
+    for i in range(3):
+        for j in range(3):
+            x, y = -1.255 + (i - 1) * 1.25, 0.46 + (j - 1) * 1.25
+            fp.append(sexpr.parse(f'(pad "29" smd rect (at {x:g} {y:g}) (size 0.8 0.8) (layers "F.Cu" "F.Paste" "F.Mask"))'))
+    # courtyard = module body + side pads (the S3 courtyard also covered its bottom pad row and
+    # the antenna keep-out, which is a rule area of its own); no silkscreen over the antenna area,
+    # which lies over the board-edge notch
+    courtyard(fp, 9.75, 13.0)
+
+    def keep(item: list) -> bool:
+        ys = [float(sexpr.find(item, k)[2]) for k in ("start", "end") if sexpr.find(item, k)]
+        return not ys or min(ys) > -6.4
+    strip_silk(fp, keep)
+    return fp
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     copies = [
@@ -198,6 +241,7 @@ def main() -> None:
         usb_c_hro(),
         kf350(2),
         kf350(3),
+        esp32_c6_wroom1(),
     ]
     for fp in (drv8213_rte(), tps7a26_drv(), lbat54h_sod323(), *copies):
         (OUT / f"{fp[1]}.kicad_mod").write_text(sexpr.dump(fp) + "\n")

@@ -31,117 +31,115 @@ BOARD_FILE = ROOT / "voerautomaat.kicad_pcb"
 
 # Board origin on the KiCad page; all coordinates below are relative to the top-left board corner.
 OX, OY = 100.0, 100.0
-W, H = 45.0, 55.0
+W, H = 45.0, 60.0  # 5 mm taller than with the MINI module: the WROOM is 25.5 mm long (MINI 16.6)
 
-# ESP32-C6-MINI-1 position. Antenna end flush with the top edge (0.5 mm inset), module 0.5 mm from
-# the right edge. Footprint origin = centre of the pad field; module body x +-6.6, y -11.0..+5.6,
-# antenna area y -11.0..-5.6 (KiCad footprint F.Fab, module datasheet fig. 11-1).
-# Module 3.0 mm from the right edge (was 0.5 mm): the module's right-side pins 25-31 need a
-# fan-out channel on the top layer, otherwise every one of them drops to the bottom layer and
-# cuts the GND plane. The antenna still sits over the notch, which runs to the board edge.
-MOD_X, MOD_Y = W - 3.0 - 6.6, 0.5 + 11.0
+# ESP32-C6-WROOM-1 position. Footprint origin = module centre; module 18 x 25.5 mm, side pads at
+# x +-8.75 (outer edge +-9.5), antenna area = top 6 mm of the module (datasheet v1.4 fig. 11-1).
+# Antenna end 0.5 mm below the top edge; module edge 2.5 mm from the right board edge, so the
+# right-hand pins 15-28 have a fan-out channel on the top layer (as with the MINI before).
+MOD_X, MOD_Y = W - 2.5 - 9.0, 0.5 + 12.75
 # Antenna clearance (ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25): no board under and next
-# to the antenna; clearance area >= 15 mm to the side of the antenna, 6 mm deep, antenna at the
-# board edge. Implemented as a notch in the outline: from 15 mm left of the module to the right
-# edge, down to 0.1 mm below the antenna/pad boundary (keeps 0.4 mm board edge clearance to the
-# top row of module pads). This equals the KiCad footprint's own antenna keep-out (x +-21.6 mm).
-NOTCH_X = MOD_X - 6.6 - 15.0
-NOTCH_Y = MOD_Y - 5.7
+# to the antenna; clearance area >= 15 mm to the side of the antenna, antenna at the board edge.
+# Implemented as a notch in the outline from 15 mm left of the module to the right edge, down to
+# 0.1 mm below the antenna area. This equals the footprint's own antenna keep-out (x +-24 mm,
+# down to 6.75 mm above the module centre).
+NOTCH_X = MOD_X - 9.0 - 15.0
+NOTCH_Y = MOD_Y - 12.75 + 6.0 + 0.1
 
-HOLES = [(3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (W - 3.5, 22.5)]
+HOLES = [(3.5, 3.5), (3.5, H - 3.5), (W - 3.5, H - 3.5), (W - 3.5, 30.0)]
 HOLE_KEEPOUT_R = 3.5  # M3 pan head (5.5 mm) plus margin; no parts and no copper on either side
 
 # ref: (x, y, rotation_deg). KiCad rotation is counter-clockwise as seen from the top.
 PLACEMENT: dict[str, tuple[float, float, float]] = {
     # --- MCU, crystal, decoupling (top right) ---
     "U1": (MOD_X, MOD_Y, 0),
-    "Y1": (30.1, 20.0, 180),     # pad 1 (XTAL_P) on the left, under module pin 12
-    "C11": (28.7, 23.2, 270),   # pin 1 (XTAL_P) towards the crystal
-    "C12": (31.5, 23.2, 270),
-    "C7": (26.9, 9.1, 90),       # at module pin 3 (3V3)
-    "C6": (26.7, 12.8, 90),
-    "C5": (24.1, 9.0, 90),
-    "R12": (26.9, 16.6, 0),      # EN RC next to module pin 8
-    "C13": (23.5, 16.6, 0),
-    "D2": (39.4, 45.4, 0),      # status LED next to the BOOT button (IO8 also straps boot)
-    "R14": (41.6, 41.0, 90),
-    "R15": (43.4, 41.0, 90),
+    "Y1": (22.5, 17.6, 90),     # pad 1 (XTAL_P) on the left, under module pin 12
+    "C11": (19.6, 16.4, 0),   # pin 1 (XTAL_P) towards the crystal
+    "C12": (19.6, 18.8, 0),
+    "C7": (22.3, 13.0, 90),       # at module pin 3 (3V3)
+    "C6": (22.4, 21.6, 90),
+    "C5": (22.3, 9.1, 90),
+    "R12": (19.6, 11.2, 0),      # EN RC next to module pin 8
+    "C13": (19.6, 13.4, 0),
+    "D2": (39.4, 51.6, 0),      # status LED next to the BOOT button (IO8 also straps boot)
+    "R14": (41.6, 47.5, 90),
+    "R15": (43.4, 47.5, 90),
     # --- LDO and power path (between the motor section and the module) ---
-    "C4": (15.1, 8.0, 90),
-    "C3": (17.1, 8.0, 90),
-    "U2": (20.1, 8.0, 0),
+    "C4": (14.5, 8.6, 90),
+    "C3": (16.5, 8.6, 90),
+    "U2": (19.5, 8.6, 0),
     "Q2": (15.9, 12.6, 0),
     "R2": (15.9, 15.8, 0),
-    "D1": (21.7, 13.6, 0),
+    "D1": (30.0, 28.3, 0),
     # --- Battery in -> Q1 -> C1 -> DRV8213 -> motor: one short loop, top left ---
     "J1": (3.4, 12.7, 270),
-    "Q1": (10.0, 13.2, 180),
+    "Q1": (10, 13.2, 180),
     "R1": (8.2, 16.6, 90),
     "C1": (12.6, 17.8, 270),
     "C2": (8.6, 21.6, 90),
-    "U3": (12.4, 25.0, 270),
+    "U3": (12.4, 25, 270),
     "J2": (3.4, 24.85, 270),
     "C16": (12.9, 21.6, 0),     # VCC decoupling at the driver
     "R30": (16.2, 24.8, 0),
     "R17": (16.2, 26.4, 0),
-    "R18": (16.2, 28.0, 0),
-    "R21": (19.6, 28.0, 0),
+    "R18": (16.2, 28, 0),
+    "R21": (19.6, 28, 0),
     "R19": (19.6, 24.8, 0),
     "R20": (19.6, 26.4, 0),
     "R16": (15.6, 21.8, 90),       # RIPROPI and filter at the IPROPI pin
     "C14": (17.2, 21.8, 90),
     # --- Battery voltage measurement ---
-    "Q4": (22.0, 30.6, 0),
-    "R4": (22.0, 33.7, 0),
-    "Q5": (18.2, 31.6, 90),
-    "R5": (25.6, 30.6, 90),
-    "R6": (27.2, 30.6, 90),
-    "C9": (29.0, 30.8, 90),
-    "R7": (27.0, 33.7, 0),
+    "Q4": (22, 35.6, 0),
+    "R4": (22, 38.7, 0),
+    "Q5": (18.2, 36.6, 90),
+    "R5": (25.6, 35.6, 90),
+    "R6": (27.2, 35.6, 90),
+    "C9": (29, 35.8, 90),
+    "R7": (27, 38.7, 0),
     # --- Feed button J4 (left edge) ---
-    "J4": (3.4, 36.0, 270),
-    "D5": (9.6, 30.4, 0),
-    "D6": (9.6, 32.6, 0),
-    "D7": (9.6, 34.6, 0),
-    "R25": (12.8, 32.6, 90),
-    "R26": (14.4, 32.6, 90),
-    "C19": (14.8, 35.6, 0),
+    "J4": (3.4, 41, 270),
+    "D5": (9.6, 35.4, 0),
+    "D6": (9.6, 37.6, 0),
+    "D7": (9.6, 39.6, 0),
+    "R25": (12.8, 37.6, 90),
+    "R26": (14.4, 37.6, 90),
+    "C19": (14.8, 40.6, 0),
     # --- Expansion header (not fitted) and I2C ---
-    "J5": (10.5, 39.0, 90),
-    "R27": (18.0, 35.4, 0),
-    "R28": (21.4, 35.4, 0),
-    "D9": (24.6, 35.4, 0),
-    "D10": (27.8, 35.4, 0),
+    "J5": (10.5, 44, 90),
+    "R27": (18, 40.4, 0),
+    "R28": (21.4, 40.4, 0),
+    "D9": (24.6, 40.4, 0),
+    "D10": (27.8, 40.4, 0),
     # --- Rotation sensor J3 (bottom edge) ---
-    "J3": (9.6, 51.6, 0),
-    "D3": (10.4, 45.2, 0),
-    "D4": (13.6, 45.2, 0),
-    "R22": (19.0, 44.9, 0),
-    "JP1": (20.0, 42.6, 0),
-    "R23": (22.6, 46.0, 90),
-    "R24": (24.2, 46.0, 90),
-    "C17": (25.8, 46.0, 90),
-    "U5": (31.8, 51.4, 0),
-    "C18": (35.2, 51.4, 90),
-    "JP2": (21.6, 52.0, 0),
+    "J3": (9.6, 56.6, 0),
+    "D3": (10.4, 50.2, 0),
+    "D4": (13.6, 50.2, 0),
+    "R22": (19, 49.9, 0),
+    "JP1": (20, 47.6, 0),
+    "R23": (22.6, 52.5, 90),
+    "R24": (24.2, 52.5, 90),
+    "C17": (25.8, 52.5, 90),
+    "U5": (31.8, 56.4, 0),
+    "C18": (35.2, 56.4, 90),
+    "JP2": (21.6, 57, 0),
     # --- USB-C (right edge) ---
-    "J6": (41.4, 31.6, 90),
-    "U4": (33.2, 31.6, 0),
-    "R10": (34.0, 27.6, 0),
-    "R11": (34.0, 35.4, 0),
-    "R8": (31.6, 27.4, 90),
-    "R9": (30.0, 35.0, 90),
+    "J6": (41.4, 39.0, 90),
+    "U4": (33.2, 39.0, 0),
+    "R10": (34.0, 35.0, 0),
+    "R11": (34.0, 42.8, 0),
+    "R8": (31.6, 34.8, 90),
+    "R9": (30.0, 42.4, 90),
     # --- Buttons ---
-    "SW1": (28.0, 41.0, 0),
-    "SW2": (36.0, 41.0, 0),
-    "R13": (36.0, 45.4, 0),
+    "SW1": (28.0, 47.5, 0),
+    "SW2": (36.0, 47.5, 0),
+    "R13": (33.0, 53.0, 0),
     # --- Test points ---
-    "TP1": (22.8, 42.2, 0),
-    "TP2": (22.0, 19.5, 0),
-    "TP3": (25.0, 19.5, 0),
-    "TP4": (24.0, 26.0, 0),
-    "TP5": (22.0, 22.6, 0),
-    "TP6": (25.0, 22.6, 0),
+    "TP1": (22.8, 47.2, 0),
+    "TP2": (22.5, 28.4, 0),
+    "TP3": (24.8, 28.4, 0),
+    "TP4": (22.5, 31.0, 0),
+    "TP5": (24.8, 31.0, 0),
+    "TP6": (34.5, 28.3, 0),
 }
 for i, (hx, hy) in enumerate(HOLES):
     PLACEMENT[f"H{i + 1}"] = (hx, hy, 0)
@@ -157,22 +155,22 @@ SILK_TEXTS = [
     ("MOTOR", 0.6, 20.6, 1.0, "left"),
     ("M1", 7.35, 24.85, 1.0, "left"),
     ("M2", 7.35, 28.35, 1.0, "left"),
-    ("KNOP", 0.6, 32.2, 1.0, "left"),
-    ("V+", 7.35, 36.0, 1.0, "left"),
-    ("IN", 7.35, 39.5, 1.0, "left"),
-    ("GND", 7.35, 43.0, 1.0, "left"),
-    ("DRV", 9.6, 47.0, 1.0, "center"),
-    ("SIG", 13.1, 47.0, 1.0, "center"),
-    ("COM", 16.6, 47.0, 1.0, "center"),
-    ("J5 1:3V3", 10.0, 41.6, 1.0, "left"),
+    ("KNOP", 0.6, 37.2, 1.0, "left"),
+    ("V+", 7.35, 41, 1.0, "left"),
+    ("IN", 7.35, 44.5, 1.0, "left"),
+    ("GND", 7.35, 48, 1.0, "left"),
+    ("DRV", 9.6, 52, 1.0, "center"),
+    ("SIG", 13.1, 52, 1.0, "center"),
+    ("COM", 16.6, 52, 1.0, "center"),
+    ("J5 1:3V3", 10.0, 46.6, 1.0, "left"),
     # Jumpers and their default state
-    ("JP1 open", 10.8, 43.2, 1.0, "left"),
-    ("JP2=GND", 19.6, 49.0, 1.0, "left"),  # default: 1-2 closed, COM to GND
+    ("JP1 open", 10.8, 48.2, 1.0, "left"),
+    ("JP2=GND", 19.6, 54.8, 1.0, "left"),  # default: 1-2 closed, COM to GND
     # Buttons, USB, board name
-    ("RST", 26.8, 37.2, 1.0, "left"),
-    ("BOOT", 34.4, 37.2, 1.0, "left"),
-    ("USB", 38.2, 37.8, 1.0, "left"),
-    ("Voerautomaat v1", 31.9, 47.6, 1.0, "left"),
+    ("RST", 26.8, 43.1, 1.0, "left"),
+    ("BOOT", 33.4, 51.0, 1.0, "left"),
+    ("USB", 35.3, 32.4, 1.0, "left"),
+    ("Voerautomaat v1", 24.5, 59.0, 1.0, "left"),
 ]
 
 # JLCPCB multilayer (4-layer, 1 oz outer) capabilities, read from
@@ -572,7 +570,7 @@ def prerouted_motor_loop(board: pcbnew.BOARD) -> None:
 
 
 # Pads where vias belong in the pad (datasheet layouts): DRV8213 EP, TPS7A26 EP, module GND pads.
-VIA_IN_PAD_OK = {("U3", "17"), ("U2", "7"), ("U1", "49"), ("U1", "50"), ("U1", "51"), ("U1", "52"), ("U1", "53")}
+VIA_IN_PAD_OK = {("U3", "17"), ("U2", "7"), ("U1", "29")}
 
 
 def pad_via_keepouts(board: pcbnew.BOARD) -> None:
@@ -615,10 +613,11 @@ def thermal_and_ground_vias(board: pcbnew.BOARD) -> None:
     lx, ly = pad_xy(board, "U2", "7")           # TPS7A26 DRV0006A: two vias in the 1.0 x 1.6 pad
     for dy in (-0.45, 0.45):
         add_via(board, gnd, lx, ly + dy, 0.6, 0.3)
-    # ESP32-C6-MINI-1 ground pad (3 x 3 sub-pads, 1.975 mm pitch): one via per sub-pad
+    # ESP32-C6-WROOM-1 ground pad (3 x 3 sub-pads of 0.8 mm, 1.25 mm pitch): the datasheet's
+    # land pattern puts the vias in the gaps between the squares; one via per square here
     fp = board.FindFootprintByReference("U1")
     for pad in fp.Pads():
-        if pad.GetNumber() == "49":
+        if pad.GetNumber() == "29":
             pos = pad.GetPosition()
             add_via(board, gnd, pcbnew.ToMM(pos.x) - OX, pcbnew.ToMM(pos.y) - OY, 0.6, 0.3)
     # Motor loop returns: next to C1, C2 and J1 GND, and R1

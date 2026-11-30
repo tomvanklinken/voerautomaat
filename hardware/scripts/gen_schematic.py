@@ -81,6 +81,24 @@ def _box_symbol(name: str, ref: str, value: str, footprint: str, datasheet: str,
 
 
 CUSTOM_SYMBOLS = {
+    # ESP32-C6-WROOM-1, pin numbers and names from Espressif's datasheet v1.4, table 3-1 (p.11).
+    "ESP32-C6-WROOM-1": _box_symbol(
+        "ESP32-C6-WROOM-1", "U", "ESP32-C6-WROOM-1-N8", "voerautomaat:ESP32-C6-WROOM-1",
+        "https://www.espressif.com/sites/default/files/documentation/esp32-c6-wroom-1_wroom-1u_datasheet_en.pdf",
+        40.64, 38.1,
+        left=[("2", "3V3", "power_in"), ("3", "EN", "input"), ("8", "IO0/XTAL_32K_P", "bidirectional"),
+              ("9", "IO1/XTAL_32K_N", "bidirectional"), ("27", "IO2/ADC1_CH2", "bidirectional"),
+              ("26", "IO3/ADC1_CH3", "bidirectional"), ("4", "IO4/MTMS", "bidirectional"),
+              ("5", "IO5/MTDI/ADC1_CH5", "bidirectional"), ("6", "IO6/LP_GPIO6", "bidirectional"),
+              ("7", "IO7/MTDO", "bidirectional"), ("10", "IO8", "bidirectional"), ("15", "IO9", "bidirectional"),
+              ("11", "IO10", "bidirectional"), ("12", "IO11", "bidirectional")],
+        right=[("13", "IO12/USB_D-", "bidirectional"), ("14", "IO13/USB_D+", "bidirectional"),
+               ("23", "IO15", "bidirectional"), ("25", "TXD0/IO16", "bidirectional"),
+               ("24", "RXD0/IO17", "bidirectional"), ("16", "IO18", "bidirectional"),
+               ("17", "IO19", "bidirectional"), ("18", "IO20", "bidirectional"), ("19", "IO21", "bidirectional"),
+               ("20", "IO22", "bidirectional"), ("21", "IO23", "bidirectional"), ("22", "NC", "no_connect")],
+        bottom=[("1", "GND", "power_in"), ("28", "GND", "passive"), ("29", "EPAD", "passive")],
+    ),
     "DRV8213RTE": _box_symbol(
         "DRV8213RTE", "U", "DRV8213RTER",
         "voerautomaat:TI_RTE0016C_WQFN-16_3x3mm_EP1.68mm",
@@ -225,7 +243,8 @@ R_LCSC = {"100k": "C25803", "10k": "C25804", "1M": "C22935", "47k": "C25819", "4
           "5.1k": "C23186", "1k": "C21190", "3.6k": "C22980", "180k": "C22827", "180": "C22828",
           "22": "C23345", "330": "C23138"}
 C_LCSC = {"100n": ("C14663", FP_C), "1u": ("C15849", FP_C), "10n": ("C57112", FP_C),
-          "18p": ("C1647", FP_C), "220p": ("C156398", FP_C), "10u": ("C15850", FP_C0805),
+          # 220p: X7R basic part C1603 (was C0G C156398, extended); only an RC filter on SENS_SIG
+          "18p": ("C1647", FP_C), "220p": ("C1603", FP_C), "10u": ("C15850", FP_C0805),
           "22u": ("C45783", FP_C0805), "47u": ("C96123", FP_C1206), "100u": ("C23742", FP_C1210)}
 
 
@@ -268,7 +287,7 @@ def build() -> None:
     PARTS.append(Part("Q2", "Transistor_FET:AO3401A", "AO3401A", FP_SOT23, "C15127", 92, 36, 270,
                       {"1": "VBUS", "2": "VSYS", "3": "VBAT"}, "vermogenspad: uit als VBUS er is"))
     R("R2", "100k", 92, 52, "VBUS", "GND", note="trekt gate Q2 laag zonder USB")
-    PARTS.append(Part("D1", "Device:D", "S1M", "Diode_SMD:D_SMA", "C64915", 110, 22, 180,
+    PARTS.append(Part("D1", "Device:D", "M7", "Diode_SMD:D_SMA", "C95872", 110, 22, 180,
                       {"1": "VSYS", "2": "VBUS"}, "USB naar VSYS, lage lekstroom"))
     C("C3", "10u", 120, 50, "VSYS")
     C("C4", "100n", 130, 50, "VSYS")
@@ -309,17 +328,18 @@ def build() -> None:
     R("R11", "22", 160, 158, "USB_DN_C", "USB_DN", rot=0)
 
     # --- MCU -----------------------------------------------------------------------------------
-    frame("ESP32-C6-MINI-1 (pinindeling PLAN.md 2.5)", 210, 12, 330, 190)
-    PARTS.append(Part("U1", "RF_Module:ESP32-C6-MINI-1", "ESP32-C6-MINI-1-N4", "voerautomaat:ESP32-C6-MINI-1_AntennaEdge",
-                      "C5736265", 270, 90, 0, {
-                          **{n: "GND" for n in ["1", "2", "11", "14"] + [str(i) for i in range(36, 54)]},
-                          "3": "+3V3", **{n: "" for n in ["4", "7", "21", "32", "33", "34", "35"]},
-                          "5": "IPROPI", "6": "VBAT_ADC", "8": "EN", "9": "MOT_IN1", "10": "SENS_SIG",
-                          "12": "XTAL_P", "13": "XTAL_N", "15": "BTN", "16": "MOT_IN2", "17": "USB_DN",
-                          "18": "USB_DP", "19": "SW3V3", "20": "GAINSEL", "22": "LED_N", "23": "BOOT",
-                          "24": "IMODE", "25": "SENS_BIAS", "26": "NFAULT", "27": "SENS_DRIVE", "28": "I2C_SDA",
-                          "29": "I2C_SCL", "30": "SENS_EDGE", "31": "UART_TX"}))
-    C("C7", "100n", 300, 50, "+3V3", note="bij pin 3")
+    frame("ESP32-C6-WROOM-1 (pinindeling PLAN.md 2.5)", 210, 12, 330, 190)
+    # WROOM-1 pin numbers (datasheet v1.4 table 3-1). GPIO14 is not brought out on this module,
+    # so SW3V3 moved to GPIO10 (pin 11); every other GPIO is the same as on the MINI.
+    PARTS.append(Part("U1", "voerautomaat:ESP32-C6-WROOM-1", "ESP32-C6-WROOM-1-N8", "voerautomaat:ESP32-C6-WROOM-1",
+                      "C5366877", 270, 90, 0, {
+                          "1": "GND", "28": "GND", "29": "GND", "2": "+3V3", "3": "EN",
+                          "4": "MOT_IN1", "5": "SENS_SIG", "6": "BTN", "7": "MOT_IN2", "8": "XTAL_P",
+                          "9": "XTAL_N", "10": "LED_N", "11": "SW3V3", "12": "", "13": "USB_DN", "14": "USB_DP",
+                          "15": "BOOT", "16": "IMODE", "17": "SENS_BIAS", "18": "NFAULT", "19": "SENS_DRIVE",
+                          "20": "I2C_SDA", "21": "I2C_SCL", "22": "", "23": "GAINSEL", "24": "SENS_EDGE",
+                          "25": "UART_TX", "26": "VBAT_ADC", "27": "IPROPI"}))
+    C("C7", "100n", 300, 50, "+3V3", note="bij pin 2")
     PARTS.append(Part("Y1", "Device:Crystal", "32.768kHz", "Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm",
                       "C182057", 225, 40, 90, {"1": "XTAL_P", "2": "XTAL_N"}, "CL 12,5 pF, ESR 70k"))
     C("C11", "18p", 218, 55, "XTAL_P")
@@ -497,7 +517,7 @@ def generate() -> tuple[str, dict[str, list[tuple[str, str]]]]:
             ref_x, ref_y, val_y = part.x, part.y - 3.81, part.y + 3.81
         else:
             ref_x, ref_y, val_y = part.x, part.y - 7.62, part.y + 7.62
-        big = {"RF_Module:ESP32-C6-MINI-1": 31, "Connector:USB_C_Receptacle_USB2.0_16P": 25,
+        big = {"voerautomaat:ESP32-C6-WROOM-1": 24, "Connector:USB_C_Receptacle_USB2.0_16P": 25,
                "voerautomaat:TPS7A2633DRV": 10, "voerautomaat:DRV8213RTE": 17}
         if part.lib_id in big:
             # Large symbols: keep the text clear of the pins.
@@ -635,19 +655,18 @@ def generate() -> tuple[str, dict[str, list[tuple[str, str]]]]:
 # ---------------------------------------------------------------------------------------------
 
 DATASHEET_FUNCTIONS = {
-    "U1": ("ESP32-C6-MINI-1 datasheet v1.5, tabel 3-1 (p.10-11)", {
-        "1": "GND", "2": "GND", "3": "3V3 voeding", "4": "NC", "5": "IO2 / ADC1_CH2 / LP_GPIO2",
-        "6": "IO3 / ADC1_CH3 / LP_GPIO3", "7": "NC", "8": "EN (hoog = aan, niet zweven)",
-        "9": "IO4 / MTMS (strap) / ADC1_CH4", "10": "IO5 / MTDI (strap) / ADC1_CH5", "11": "GND",
-        "12": "IO0 / XTAL_32K_P / ADC1_CH0", "13": "IO1 / XTAL_32K_N / ADC1_CH1", "14": "GND",
-        "15": "IO6 / MTCK / ADC1_CH6 / LP_GPIO6", "16": "IO7 / MTDO / LP_GPIO7", "17": "IO12 / USB_D-",
-        "18": "IO13 / USB_D+", "19": "IO14", "20": "IO15 (strap JTAG-bron)", "21": "NC",
-        "22": "IO8 (strap, moet 1 voor download)", "23": "IO9 (strap BOOT, interne pull-up)",
-        "24": "IO18 (pull-up tijdens reset)", "25": "IO19 (pull-up tijdens reset)",
-        "26": "IO20 (pull-up tijdens reset)", "27": "IO21 (pull-up tijdens reset)",
-        "28": "IO22 (pull-up tijdens reset)", "29": "IO23 (pull-up tijdens reset)", "30": "RXD0 / GPIO17",
-        "31": "TXD0 / GPIO16", "32": "NC", "33": "NC", "34": "NC", "35": "NC",
-        **{str(i): "GND" for i in range(36, 54)}}),
+    "U1": ("ESP32-C6-WROOM-1 datasheet v1.4, tabel 3-1 (p.11)", {
+        "1": "GND", "2": "3V3 voeding", "3": "EN (hoog = aan, niet zweven)",
+        "4": "IO4 / MTMS (strap) / LP_GPIO4 / ADC1_CH4", "5": "IO5 / MTDI (strap) / LP_GPIO5 / ADC1_CH5",
+        "6": "IO6 / MTCK / LP_GPIO6 / ADC1_CH6", "7": "IO7 / MTDO / LP_GPIO7",
+        "8": "IO0 / XTAL_32K_P / LP_GPIO0 / ADC1_CH0", "9": "IO1 / XTAL_32K_N / LP_GPIO1 / ADC1_CH1",
+        "10": "IO8 (strap, moet 1 voor download)", "11": "IO10", "12": "IO11", "13": "IO12 / USB_D-",
+        "14": "IO13 / USB_D+", "15": "IO9 (strap BOOT, interne pull-up)", "16": "IO18 (pull-up tijdens reset)",
+        "17": "IO19 (pull-up tijdens reset)", "18": "IO20 (pull-up tijdens reset)",
+        "19": "IO21 (pull-up tijdens reset)", "20": "IO22 (pull-up tijdens reset)",
+        "21": "IO23 (pull-up tijdens reset)", "22": "NC", "23": "IO15 (strap JTAG-bron)",
+        "24": "RXD0 / GPIO17", "25": "TXD0 / GPIO16", "26": "IO3 / LP_GPIO3 / ADC1_CH3",
+        "27": "IO2 / LP_GPIO2 / ADC1_CH2", "28": "GND", "29": "EPAD, GND"}),
     "U3": ("DRV8213 SLVSGV9, tabel 6-1 (p.3-4)", {
         "1": "IPROPI stroomuitgang", "2": "VCC logica 1,65-5,5 V, 0,1 uF", "3": "nSTALL OD; GND = stall uit",
         "4": "nFAULT OD, pull-up", "5": "VM 0-11 V, 0,1 uF + bulk", "6": "OUT1", "7": "PGND", "8": "OUT2",

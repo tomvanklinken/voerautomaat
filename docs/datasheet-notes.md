@@ -107,7 +107,7 @@ VREF (intern 510 mV), IMODE, SMODE, TINRUSH.
 
 Keuzes in dit ontwerp (RTE):
 
-- **VCC uit een GPIO** (geschakelde 3V3, `SW3V3`, GPIO14 + 100 kΩ pull-down). In deep sleep, tijdens
+- **VCC uit een GPIO** (geschakelde 3V3, `SW3V3`, GPIO14 op de MINI, GPIO10 op de WROOM (§14), + 100 kΩ pull-down). In deep sleep, tijdens
   reset en bij een crash is VCC = 0 → UVLO → uitgangen Hi-Z. De tri-level-biasstromen (10,5 µA
   pull-up, 83 kΩ pull-down) zitten aan VCC; de datasheet zegt niet of die in sleep uit zijn. Met VCC
   uit doet dat er niet meer toe. Dit vervangt de "nSLEEP-pull-down" uit het plan.
@@ -329,3 +329,63 @@ Bron: Kefa-tekening KF350-3.50 rev. A (21.03.13), de LCSC-datasheet van C474892 
 Eerder bekeken en verworpen: KF2EDGR-3.5 (afneembaar, liggend; gat Ø 1,40, 9,20 diep, 7,00 hoog,
 stekker KF2EDGK-3.5 steekt 9,05 mm uit, AWG 28–16, schroef M2/0,2 N·m), omdat de losse stekkers niet
 in dezelfde JLCPCB-order kunnen.
+
+## 14. ESP32-C6-WROOM-1-N8 (kostenronde, 2026-11-30)
+
+Bron: *ESP32-C6-WROOM-1 & WROOM-1U Datasheet* v1.4 (Espressif, PDF van 2025-12-10), en voor de
+reset-toestand van de pinnen *ESP32-C6 Series Datasheet* v1.6 tabel 2-4 (QFN40; de WROOM bevat
+de ESP32-C6 in QFN40, zie het moduleschema in hoofdstuk 8). Voorraad JLCPCB 2026-11-30: 2098.
+
+| Wat | Waarde | Bron |
+|---|---|---|
+| Afmeting | 18,0 × 25,5 × 3,1 mm; antennegebied = bovenste 6 mm | p.3 tabel 1-1; fig. 11-1 |
+| Flash | N8 = 8 MB quad-SPI (ESPHome `flash_size: 8MB`) | p.3 tabel 1-1 |
+| Voeding | VDD33 3,0–3,6 V, abs. max 3,6 V | tabel 6-1/6-2 |
+| Deep sleep | 7 µA typ (zelfde als de MINI) | tabel 6-8 |
+| Pinnen | 1 GND, 2 3V3, 3 EN, 4 IO4, 5 IO5, 6 IO6, 7 IO7, 8 IO0/XTAL_32K_P, 9 IO1/XTAL_32K_N, 10 IO8, 11 IO10, 12 IO11, 13 IO12/USB_D−, 14 IO13/USB_D+, 15 IO9, 16–21 IO18–23, 22 NC, 23 IO15, 24 RXD0/GPIO17, 25 TXD0/GPIO16, 26 IO3, 27 IO2, 28 GND, 29 EPAD | tabel 3-1 |
+| **Niet uitgevoerd** | **GPIO14** (de MINI miste GPIO10/11) | tabel 3-1 |
+| Strapping | GPIO8, GPIO9, GPIO15, MTMS (GPIO4), MTDI (GPIO5); zelfde chip, zelfde regels als §1 | hoofdstuk 4 |
+| GPIO10 bij reset | geen pull ("At Reset" leeg, "After Reset" alleen IE), VDDPST2 | chip v1.6 tabel 2-4, rij 16 |
+| Land pattern | zie `docs/footprint-check.md` (U1) | fig. 11-1 |
+
+Controles voor de functies die moesten blijven werken:
+
+- **32 kHz-kristal:** GPIO0/1 = pinnen 8/9 met XTAL_32K_P/N in tabel 3-1; de `sdkconfig`-optie
+  blijft gelijk. Y1 en C11/C12 staan naast pinnen 8/9.
+- **USB:** GPIO12/13 = pinnen 13/14 met USB_D−/D+ in tabel 3-1.
+- **ext1-wek op de knop (GPIO6):** pin 6 is IO6 = LP_GPIO6 (tabel 3-1), dus nog steeds een LP-GPIO
+  binnen GPIO0–7.
+- **ADC:** IPROPI op GPIO2 (pin 27, ADC1_CH2), VBAT op GPIO3 (pin 26, ADC1_CH3), SENS_SIG op GPIO5
+  (pin 5, ADC1_CH5): alle drie staan zo in tabel 3-1.
+- **SW3V3:** GPIO14 bestaat niet op de WROOM → GPIO10 (pin 11). Geen interne pull tijdens of na
+  reset, dus de 100 kΩ pull-down houdt de driver uit, zoals met GPIO14. Veranderd in het schema,
+  `docs/pin-check.md` (gegenereerd), PLAN.md §2.1/§2.4/§2.5 en `firmware/common/feeder.yaml`.
+  GPIO10 is geen LP-GPIO; dat hoeft niet: in deep sleep zweeft hij en trekt de pull-down `SW3V3`
+  laag.
+- Alle andere GPIO-nummers zijn ongewijzigd.
+
+## 15. Extended onderdelen (kostenronde, 2026-11-30)
+
+Bron: JLCPCB-onderdelen-API (`componentLibraryType`, `preferredComponentFlag`, voorraad) op
+2026-11-30; prijzenpagina (bijgewerkt 22-10-2026): Economic "Feeder Loading $3.07 Extend";
+PCBA-FAQ: "Preferred Extended" onderdelen zijn in Economic vrij van de laadtoeslag.
+
+| Onderdeel | Oud | Nieuw | Basic/ext. | Waarom gelijkwaardig | Gecontroleerd |
+|---|---|---|---|---|---|
+| U1 module | C5736265 MINI-1-N4 (ext., Standard Only) | C5366877 WROOM-1-N8 | extended, Economic mogelijk | zelfde chip, zie §14 | pinnen, strapping, flash, slaapstroom, land pattern |
+| C17 220 pF (RC-filter op SENS_SIG, 100 kΩ) | C156398 C0G (ext.) | C1603 X7R 50 V 0603 | basic | filtertijd 22 µs; ±15 % temperatuur en ±10 % tolerantie veranderen niets aan een filter tegen stoorpieken; bij 220 pF / 50 V geen DC-bias-effect van belang | API-specificatie, zelfde footprint |
+| D1 USB → VSYS | C64915 S1M (ext.) | C95872 M7 | basic | zelfde soort 1 A / 1000 V-gelijkrichter: VF 1,1 V @ 1 A, IR 5 µA @ 1 kV, IFSM 30 A, SMA (DO-214AC); in sper bij ~4,5 V ligt de lekstroom ver onder die 5 µA, net als bij de S1M | API-specificaties van beide naast elkaar, zelfde SMA-footprint, kathode-markering |
+
+Gelaten (en waarom):
+
+| Onderdeel | LCSC | Reden |
+|---|---|---|
+| C1 100 µF 1210 | C23742 (10 V) | de enige basic 100 µF (C15008, 1206) is 6,3 V; de batterij is tot 6,6 V (4 verse cellen) |
+| D3/D4/D6/D7/D9/D10 ESD | C2991976 CESD7V0D5 | geen basic ESD-diode in SOD-523 gevonden; de lekstroom (30 nA) zit in het slaapbudget |
+| D5 BAT54 | C12744 | basic Schottky's (1N5819WS C191023, SS14 C2480, B5819W C8598) lekken 0,3–0,5 mA bij hun sperspanning; D5 zit in het slaapstroompad (knopvoeding) |
+| U4 USBLC6-2SC6 | C7519 | geen basic USB-ESD in SOT-23-6 gevonden |
+| U5 SN74LVC1G17 | C7394021 | geen basic Schmitt-buffer gevonden |
+| R17 180 kΩ, R22 180 Ω | C22827, C22828 | "Preferred Extended": geen laadtoeslag in Economic, dus wisselen levert niets op en verandert de VREF-deler / LED-stroom |
+| U2, U3, Y1, J6, J1–J4 | — | op verzoek ongemoeid |
+
+Gevolg: 16 extended regels in de proefupload → 12 (waarvan geen enkele "Standard Only").

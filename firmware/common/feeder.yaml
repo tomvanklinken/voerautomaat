@@ -12,7 +12,7 @@ esphome:
 esp32:
   variant: esp32c6
   board: esp32-c6-devkitc-1
-  flash_size: 4MB
+  flash_size: 8MB        # ESP32-C6-WROOM-1-N8
   framework:
     type: esp-idf
     sdkconfig_options:
@@ -91,7 +91,7 @@ feeder:
   pins:
     in1: GPIO4
     in2: GPIO7
-    enable: GPIO14         # SW3V3: driver VCC, sensor bias, dividers
+    enable: GPIO10         # SW3V3: driver VCC, sensor bias, dividers (GPIO14 is not on the WROOM)
     gainsel: GPIO15
     imode: GPIO18          # DRV8213 IMODE: floating = regulation on (10k pull-up), low = off
     led:

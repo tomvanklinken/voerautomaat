@@ -27,14 +27,28 @@ Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C
 
 ## 2. Ontwerpkeuzes
 
-### 2.1 Module: ESP32-C6-MINI-1-N4 (LCSC C5736265, 5843 op voorraad)
+### 2.1 Module: ESP32-C6-WROOM-1-N8 (LCSC C5366877, 2098 op voorraad op 2026-11-30)
 
-- Deep sleep 7 µA typ (+ ~1 µA met het 32 kHz-kristal); genoeg vrije pinnen.
-- 32,768 kHz-kristal op GPIO0/1; wekken uit deep sleep kan op GPIO0–7.
-- Native USB (GPIO12/13) voor de eerste flash, daarna OTA.
+Besloten 2026-11-30 (kostenronde). Tom, na de offerte van € 154,54 voor 5 borden: "vorige keer was
+het 160 euro voor 10 veel complexere PCB's. En daarvan was 50 euro shipping", en op de vraag of het
+bord op kosten aangepast mag worden met de andere module en minder toeslag-onderdelen: "Ja, pas
+aan". Over de maat: "een paar mm meer voor het bord is geen issue. maar compacter=beter".
+De ESP32-C6-MINI-1-N4 (C5736265) is bij JLCPCB "Standard Only" (X-ray "Required") en dwingt
+Standard PCBA af; de WROOM-1-N8 staat als "Economic and Standard". De N4-variant (C6034714) had
+maar 195 op voorraad.
+
+- Datasheet ESP32-C6-WROOM-1 & WROOM-1U v1.4 (Espressif): 18 × 25,5 × 3,1 mm, 28 pinnen + EPAD,
+  8 MB quad-SPI-flash (N8), chip ESP32-C6 in QFN40.
+- Deep sleep 7 µA typ (+ ~1 µA met het 32 kHz-kristal), zelfde als de MINI.
+- 32,768 kHz-kristal op GPIO0/1 (pinnen 8/9, XTAL_32K_P/N); wekken uit deep sleep kan op GPIO0–7.
+- Native USB (GPIO12/13, pinnen 13/14) voor de eerste flash, daarna OTA.
 - Heeft ook 802.15.4, dus Thread/Zigbee blijft later mogelijk zonder nieuw bord.
-- Let op (M0): GPIO10/11 zijn niet uitgevoerd op de module, en GPIO18–23 hebben een interne
-  pull-up tijdens reset. Motor-kritische signalen zitten daarom niet op 18–23.
+- **GPIO14 is niet uitgevoerd op de WROOM** (de MINI had GPIO10/11 niet). `SW3V3` zit daarom op
+  **GPIO10** (pin 11): geen interne pull tijdens en na reset (chip-datasheet v1.6 tabel 2-4,
+  QFN40), dus de 100 kΩ pull-down houdt `SW3V3` uit tijdens boot, flashen en slaap, net als GPIO14
+  deed. Alle andere GPIO's zijn gelijk gebleven. GPIO18–23 hebben een interne pull-up tijdens reset;
+  motor-kritische signalen zitten daarom niet op 18–23.
+- Het bord is daarvoor 5 mm hoger geworden: **45 × 60 mm** (was 45 × 55).
 
 ### 2.2 Motordriver: DRV8213RTER (gekozen)
 
@@ -44,7 +58,7 @@ Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C
   IN1 = IN2 = 0.
 - Uitwijk (niet gebruikt): DRV8837DSGR (C39159) + INA180A2 (C192764) met een shunt.
 - DRV8231A valt af: werkt pas vanaf 4,5 V.
-- **VCC van de driver komt uit GPIO14 (`SW3V3`)** met 100 kΩ pull-down: slaapt, boot, flasht of
+- **VCC van de driver komt uit GPIO10 (`SW3V3`)** met 100 kΩ pull-down: slaapt, boot, flasht of
   crasht de ESP, dan is VCC 0 en zijn de uitgangen Hi-Z. Daarbovenop 100 kΩ pull-downs op IN1/IN2.
 - **Meetbereik:** GAINSEL (tri-level) op GPIO15, RIPROPI = 3,6 kΩ, VREF = 1,18 V (deler op `SW3V3`).
   Volle schaal op de ADC (1,1 V): 1,49 A (Low), 291 mA (Hi-Z), 62 mA (High). GAINSEL wijzigt ook de
@@ -62,7 +76,7 @@ Niet in scope: behuizing, tweede motor, weegcel. Wel een uitbreidingsheader (I2C
 BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
                                                 ├─ Q4 P-FET (alleen wakker) ─ deler 100k/47k ─ ADC
                                                 └─ Q2 P-FET (gate = VBUS) ─┬─ VSYS ─ TPS7A2633 ─ 3V3
-                                     USB-C VBUS ─ S1M ─────────────────────┘
+                                     USB-C VBUS ─ M7 ──────────────────────┘
 ```
 
 - **LDO: TPS7A2633DRVR** (C2876256, WSON-6, 1477 op voorraad): 500 mA, stroomgrens ≥ 525 mA,
@@ -72,7 +86,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 - **Q2 vervangt de Schottky aan de batterijkant.** Zonder USB trekt 100 kΩ de gate naar GND en
   staat Q2 volledig aan (~0,01 V verlies). Met USB staat de gate op 5 V en is Q2 uit; de body-diode
   laat stroom alleen van de batterij naar VSYS toe, dus **USB laadt de batterijen nooit**.
-- USB voedt via een S1M (silicium, lage lekstroom; een Schottky zou in sper µA's lekken via de
+- USB voedt via een M7 (was S1M, zelfde soort; silicium, lage lekstroom; een Schottky zou in sper µA's lekken via de
   gate-pull-down en Q2 half dichtsturen). De motor draait alleen op batterij (VM hangt vóór Q2).
 - **Bereikte grens: de ESP blijft binnen spec (≥ 3,0 V) tot een batterijspanning van 3,17 V worst
   case / 3,11 V typisch bij 100 mA** (1,06 V/cel op 3 cellen). Zie `docs/power-budget.md` §2.
@@ -87,7 +101,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 
 ### 2.4 Details die de slaapstroom en veiligheid bepalen
 
-- Driver-VCC uit `SW3V3` (GPIO14, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/5, geen
+- Driver-VCC uit `SW3V3` (GPIO10, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/5, geen
   interne pull bij reset): in deep sleep, tijdens boot, flashen of crash kan de motor niet lopen.
 - Alles wat alleen wakker stroom mag trekken hangt aan `SW3V3` of aan een GPIO die in slaap zweeft:
   driver-VCC, VREF-deler, nFAULT-pull-up, IMODE, Schmitt-trigger, knopvoeding (via BAT54), de
@@ -117,7 +131,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 | 9 | BOOT-knop | 10 kΩ pull-up |
 | EN | RESET-knop | 10 kΩ + 1 µF |
 | 12, 13 | USB D−/D+ | 22 Ω serie, USBLC6-2SC6, USB-C met 2× 5,1 kΩ op CC |
-| 14 | `SW3V3`: geschakelde 3V3 | 100 kΩ pull-down; voedt driver-VCC, sensoren, delers (≤ 10 mA) |
+| 10 | `SW3V3`: geschakelde 3V3 | 100 kΩ pull-down; voedt driver-VCC, sensoren, delers (≤ 10 mA). Was GPIO14 op de MINI; de WROOM heeft geen GPIO14 |
 | 15 | Driver GAINSEL | tri-level: laag / hoog / ingang = Hi-Z |
 | 16 | UART0 TX (logs) | testpad en header J5 |
 | 17 | Rotatiesensor flanken | uitgang Schmitt-trigger U5, interrupt; RX van UART0 vervalt |
@@ -175,24 +189,25 @@ Pinnummering, elektrische pinout en firmware zijn ongewijzigd ten opzichte van d
   - Een andere pinvolgorde helpt niet: bij losse draden kan elke draad elke klem bereiken.
   - Uitbreidingsheader: alleen ESD-bescherming op I2C; bedoeld voor 3,3 V-modules.
 - Silkscreen (M3): functienaam en pin 1 / polariteit bij elke connector, aan de connectorzijde.
-- **4 lagen**, 1,6 mm, **45 × 55 mm** (maximum van de eigenaar), 4× M3-gat (H1–H3 in de hoeken,
+- **4 lagen**, 1,6 mm, **45 × 60 mm** (oorspronkelijk maximum 45 × 55 mm; +5 mm voor de WROOM-module, zie §2.1), 4× M3-gat (H1–H3 in de hoeken,
   H4 rechts onder de module) met 3,5 mm courtyard (schroefkop) en een koper-keep-out op alle lagen.
   Besloten 2026-11-30 (Tom: "Ja, 4 lagen"): de 2-laagse routering liep vast, en een massief
   GND-vlak is beter voor de motorretourstroom, de wifi-pieken en de ADC-metingen.
   Opbouw: F.Cu onderdelen + signalen + GND-pour; **In1.Cu massief GND-vlak zonder sporen**;
   In2.Cu voedingsvlakken (VBAT onder de batterij/driver-hoek, +3V3 op de rest); B.Cu signalen +
   GND-pour. Alleen doorgaande vias. JLCPCB-standaardopbouw JLC04161H-7628 (binnenkoper 0,5 oz).
-- **Antenne:** module rechtsboven, antenne-uiteinde 0,5 mm van de bovenrand, module 3,0 mm van de
-  rechterrand (ruimte om de pinnen 25–31 aan de rechterkant uit te waaieren). Onder en naast de
-  antenne is de print weggesneden (inkeping van 15 mm links van de module tot de rechterrand,
-  5,8 mm diep). Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25 (antenne aan de rand,
-  ≥ 15 mm vrij naast de antenne, geen print eronder); de KiCad-footprint draagt daarnaast een
-  keep-out (geen koper, geen onderdelen, alle vier lagen) van exact die afmeting (±21,6 mm).
+- **Antenne:** WROOM rechtsboven, antenne-uiteinde 0,5 mm onder de bovenrand, module 2,5 mm van de
+  rechterrand (ruimte om de pinnen 15–28 aan de rechterkant uit te waaieren). Onder en naast de
+  antenne (bovenste 6 mm van de module) is de print weggesneden: inkeping van 15 mm links van de
+  module tot de rechterrand, 6,6 mm diep. Bron: ESP32-C6 Hardware Design Guidelines §1.4.7, fig. 25
+  (antenne aan de rand, ≥ 15 mm vrij naast de antenne, geen print eronder); de footprint draagt
+  daarnaast een keep-out (geen koper, geen onderdelen, alle vier lagen) van x ±24 mm tot 6,75 mm
+  boven het modulemidden, gelijk aan de inkeping.
 - Alle SMD-onderdelen boven (enkelzijdige assemblage), schroefklemmen boven langs de linkerrand
   (J1 batterij, J2 motor, J4 knop) en de onderrand (J3 sensor), draadopening naar buiten, USB-C op
-  de rechterrand. De klemmen blijven binnen 45 × 55 mm; alleen de draden steken uit.
+  de rechterrand. De klemmen blijven binnen de print; alleen de draden steken uit.
 - Silkscreen: functienaam en pin 1 / polariteit bij elke connector, jumpers met standaardstand,
-  "Voerautomaat v1". Referenties staan op F.Fab (te druk voor silkscreen op 45 × 55 mm).
+  "Voerautomaat v1". Referenties staan op F.Fab (te druk voor silkscreen op 45 × 60 mm).
 - Ontwerpregels: JLCPCB meerlaags (4 lagen), gelezen op 2026-11-30 van
   jlcpcb.com/capabilities/pcb-capabilities, vastgelegd in `hardware/voerautomaat.kicad_pro` en
   `hardware/voerautomaat.kicad_dru` (bron en datum staan erin).
@@ -422,10 +437,14 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
 7. (2026-11-30) Schroefklemmen in plaats van JST-XH: eerst afneembaar liggend 3,5 mm ("Liggend,
    3,5 mm"), daarna vast, omdat de losse stekkers niet in dezelfde JLCPCB-order kunnen ("dat vind
    ik namelijk dan wel een eis"; "Vaste klemmen"). Kefa KF350-3.5, zie §2.6.
-8. (2026-11-30) Standard PCBA (de ESP32-C6-module is "Standard Only"), via-optie
-   "0.3mm/(0.4/0.45mm)": geen via onder 0,3 mm boor.
+8. (2026-11-30) Via-optie "0.3mm/(0.4/0.45mm)": geen via onder 0,3 mm boor (DRC-regel).
+9. (2026-11-30) Kostenronde ("Ja, pas aan"): ESP32-C6-WROOM-1-N8 in plaats van de MINI, zodat
+   Economic PCBA kan; `SW3V3` naar GPIO10; bord 45 × 60 mm ("een paar mm meer voor het bord is geen
+   issue. maar compacter=beter"); C17 (220 pF) en D1 naar basic onderdelen. Zie §2.1 en
+   `docs/datasheet-notes.md` §14–15.
 
-Nog open: de beschikbare ruimte voor het bord in beide automaten. Het bord is gemaakt op het
-maximum van 45 × 55 mm dat de eigenaar opgaf; controleer vóór bestellen dat het past, inclusief
+Nog open: de beschikbare ruimte voor het bord in beide automaten. Het bord is 45 × 60 mm (het
+oorspronkelijke maximum was 45 × 55 mm; Tom vond "een paar mm meer" geen probleem); controleer vóór
+bestellen dat het past, inclusief
 de draden die aan de linker- en onderrand uit de schroefklemmen komen (≥ 10 mm), 8,8 mm
 klemhoogte plus ruimte voor de schroevendraaier, en ≥ 15 mm vrije ruimte rond de antenne.
