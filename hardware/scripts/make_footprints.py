@@ -176,6 +176,14 @@ def kf350(poles: int) -> list:
         f'(fp_poly (pts (xy -0.5 {y0 - 0.5:g}) (xy 0.5 {y0 - 0.5:g}) (xy 0 {y0 - 0.15:g})) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.SilkS"))',
         f'(fp_rect (start {x0 - 0.25:g} {y0 - 0.25:g}) (end {last + 1.75 + 0.45 + 0.25:g} {y1 + 0.25:g}) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd"))',
     ]
+    # One filled arrow per pole, between the pin and the wire-entry face, pointing at that face.
+    # The terminal fits its holes both ways round (pin row 3.5 / 3.4 mm from back / front) and
+    # the outline alone does not say which side the wire enters: JLCPCB asked for confirmation
+    # on the first order (2026-12-01). The arrows end up under the body; they are for the
+    # assembler. Base 0.5 mm clear of the pad, tip 0.4 mm inside the wire-entry face.
+    for i in range(poles):
+        cx = i * 3.5
+        items.append(f'(fp_poly (pts (xy {cx - 0.7:g} 1.5) (xy {cx + 0.7:g} 1.5) (xy {cx:g} {y1 - 0.4:g})) (stroke (width 0.1) (type solid)) (fill yes) (layer "F.SilkS"))')
     for i in range(poles):
         shape = "roundrect" if i == 0 else "circle"
         extra = " (roundrect_rratio 0.15)" if i == 0 else ""

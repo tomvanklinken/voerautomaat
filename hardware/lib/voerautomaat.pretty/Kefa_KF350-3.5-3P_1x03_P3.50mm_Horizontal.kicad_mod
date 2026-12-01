@@ -115,6 +115,45 @@
 		(fill no)
 		(layer "F.CrtYd")
 	)
+	(fp_poly
+		(pts
+			(xy -0.7 1.5)
+			(xy 0.7 1.5)
+			(xy 0 3)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy 2.8 1.5)
+			(xy 4.2 1.5)
+			(xy 3.5 3)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+	)
+	(fp_poly
+		(pts
+			(xy 6.3 1.5)
+			(xy 7.7 1.5)
+			(xy 7 3)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+	)
 	(pad "1" thru_hole roundrect
 		(at 0 0)
 		(size 2 2)

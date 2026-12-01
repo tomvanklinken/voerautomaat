@@ -9,6 +9,13 @@ Status: schema (M1), firmware (M2) en bord (M3: 4 lagen, 45 × 60 mm, gerouteerd
 productiebestanden in `hardware/fab/`) klaar. Besteld bij JLCPCB op 2026-11-30 door Tom: 5 stuks, Economic PCBA, uit commit `6036bb7`.
 De borden zijn nog niet binnen; er heeft nog niets op hardware gedraaid (zie docs/bringup.md).
 
+Na de bestelling vroeg JLCPCB op 2026-12-01 om bevestiging van de richting van de schroefklemmen
+J1–J4; hun tekening klopte (draadopening naar de printrand) en is bevestigd. Oorzaak: de klem past
+in beide richtingen in de gaten en de opdruk gaf de draadkant niet aan. Sinds die datum heeft de
+footprint per pool een pijl naar de draadkant. De bestelde borden (commit `6036bb7`) hebben die
+pijlen nog niet; `hardware/fab/` in deze repo wel. Verder is het bord gelijk: alleen de opdruk van
+J1–J4 is gewijzigd, de routering niet.
+
 ## Repo
 
 | Map | Inhoud |
