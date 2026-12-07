@@ -5,33 +5,59 @@ Elke stap heeft een **pass-criterium**; noteer de meetwaarden in een tabel per b
 
 ## Testpunten
 
-| TP | Net | Gebruik |
-|---|---|---|
-| TP1 | UART_TX (GPIO16) | bootlog op 115200 Bd (alternatief voor USB) |
-| TP2 | +3V3 | rail van de LDO |
-| TP3 | GND | massa voor de scoop |
-| TP4 | VBAT (na ompoolbeveiliging Q1) | batterijspanning op het bord |
-| TP5 | SW3V3 (GPIO10) | geschakelde 3,3 V: hoog alleen als de ESP wakker is en de motor/meting nodig heeft |
-| TP6 | IPROPI | motorstroom: V = I × AIPROPI × 3,6 kΩ (vol 1,1 V) |
+De testpunten hebben geen opdruk op het bord. Plaats in mm vanaf de linkerbovenhoek, bovenaanzicht
+(opdruk leesbaar, USB-C rechts, schroefklemmen links en onder; x naar rechts, y naar beneden):
+
+| TP | Plaats (x; y) | Net | Gebruik |
+|---|---|---|---|
+| TP1 | 22,8; 47,2 | UART_TX (GPIO16) | bootlog op 115200 Bd (alternatief voor USB) |
+| TP2 | 22,5; 28,4 | +3V3 | rail van de LDO |
+| TP3 | 24,8; 28,4 | GND | massa voor de scoop |
+| TP4 | 22,5; 31,0 | VBAT (na ompoolbeveiliging Q1) | batterijspanning op het bord |
+| TP5 | 24,8; 31,0 | SW3V3 (GPIO10) | geschakelde 3,3 V: hoog alleen als de ESP wakker is en de motor/meting nodig heeft |
+| TP6 | 34,5; 28,3 | IPROPI | motorstroom: V = I × AIPROPI × 3,6 kΩ (vol 1,1 V) |
+
+Twee meetpunten zonder testpunt: het **VBUS-net** op het linkerpad van R2 (15,1; 15,8) en **VSYS**
+op het pad van C3/C4 dat niet aan GND hangt (bij 14,5–16,5; 8,6).
 
 ## 0. Voor de eerste spanning
 
-1. Visueel: U3 (DRV8213), U2 (TPS7A2633) en de ESD-diodes D3–D10 in de juiste richting (kathodestreep
-   aan de signaalkant), LED D2 (polariteit niet eenduidig uit de datasheet, zie footprint-check.md).
-2. Weerstand meten, bord zonder batterij: VBAT–GND > 100 kΩ, +3V3–GND > 10 kΩ (na opladen caps),
-   VSYS–GND > 100 kΩ. **Pass:** geen kortsluiting.
-3. JP2 staat op 1-2 (COM = GND), JP1 open.
+De volledige tabel per onderdeel staat in [review-2026-12-07.md](review-2026-12-07.md) §C1 en §C2.
+
+1. Visueel (loep). Het plaatsingsvoorbeeld van JLCPCB bewijst de richting van de vierkante en
+   symmetrische behuizingen niet; alleen het pin-1-punt doet dat:
+   - U2 (TPS7A2633, 19,5; 8,6): pin-1-punt **linksboven**.
+   - U3 (DRV8213, 12,4; 25,0): pin-1-punt **rechtsboven**, naar de module toe.
+   - U4 (USBLC6-2SC6, 33,2; 39,0): pin-1-merk **linksboven**, aan de kant weg van J6. 180° verkeerd
+     sluit USB-VBUS kort.
+   - Kathodestreep **links** bij D1 (M7), D5 (BAT54) en de ESD-diodes D3, D4, D6, D7, D9, D10.
+   - LED D2: polariteit niet eenduidig uit de datasheet (zie footprint-check.md); diodetest met rood
+     op het rechterpad en zwart op het linkerpad moet hem zwak laten oplichten.
+2. Weerstand meten, bord zonder batterij, zwart op TP3: VBAT–GND > 100 kΩ, +3V3–GND > 10 kΩ (na
+   opladen caps), VSYS–GND > 100 kΩ, VBUS-net ≈ 100 kΩ (R2), TP5 SW3V3 ≈ 74 kΩ (R7 ∥ R17 + R18),
+   EN (C13) en BOOT (R13) niet 0 Ω zolang SW1 en SW2 los zijn. **Pass:** geen kortsluiting.
+3. Diodetest voor de richting van U4: rood op GND, zwart op het VBUS-net geeft ≈ 0,6–0,8 V;
+   omgekeerd OL. **Is het andersom, steek dan geen USB in.**
+4. JP2 staat op 1-2 (COM = GND), JP1 open.
 
 ## 1. Eerste spanning
 
+De module komt met lege flash: de ROM start, vindt geen firmware en blijft herstarten. Dat is normaal.
+
 1. Labvoeding op J1, 4,5 V, stroomgrens 50 mA. **Pass:** stroom na < 1 s onder 30 mA (ESP boot),
-   TP2 = 3,30 V ± 2 %.
-2. Ompolen (stroomgrens 50 mA, kort): **pass:** < 1 mA, geen opwarming (Q1 en Q2 blokkeren).
-3. USB-C zonder batterij: **pass:** TP2 = 3,3 V, TP4 ≈ 0 V (USB voedt de motor niet), de pc ziet een
+   TP2 = 3,30 V ± 2 %, TP4 ≈ 4,5 V, VSYS ≈ 4,5 V, TP5 = 0 V. Noteer ook de spanning op het VBUS-net:
+   0 V of ~2,5–2,9 V (zie stap 2).
+2. **Vermogenspad bij een lege batterij** (review §B1): voeding naar 3,4 V, VSYS tegen TP4 meten.
+   Een paar mV verschil = Q2 staat aan. Zit VSYS 0,5–0,7 V onder TP4 en staat het VBUS-net op
+   ~2,5–2,9 V, dan tilt de USB-pull-up van de ESP de gate van Q2 op via U4. Oplossing: pin 5 van U4
+   optillen (middelste pootje aan de kant van J6) of U4 verwijderen; daarna deze stap herhalen.
+3. Ompolen (stroomgrens 50 mA, kort): **pass:** < 1 mA, geen opwarming (Q1 blokkeert).
+4. USB-C zonder batterij, alleen als stap 0.3 de richting van U4 bevestigde: **pass:** TP2 = 3,3 V,
+   VSYS ≈ 4,0–4,3 V (5 V min de M7), TP4 ≈ 0 V (USB voedt de motor niet), de pc ziet een
    "USB JTAG/serial debug unit".
-4. USB-C plus batterij 4,5 V: **pass:** geen stroom ván USB náár de batterij (stroom door de labvoeding
+5. USB-C plus batterij 4,5 V: **pass:** geen stroom ván USB náár de batterij (stroom door de labvoeding
    is ≥ 0, nooit negatief).
-5. Eerste flash via USB: `esphome run kat.yaml`.
+6. Eerste flash via USB: `esphome run kat.yaml`.
 
 ## 2. Slaapstroom ≤ 20 µA
 
@@ -45,7 +71,8 @@ Joulescope) die het hele wekcyclusprofiel laat zien.
 3. Daarna met J3 (microswitch, in beide standen) en J4 (knop) aangesloten.
 
 **Pass:** ≤ 20 µA in elke situatie. Verwachting (docs/power-budget.md): ≈ 10 µA. Is het hoger:
-eerst J5 los (I2C-pull-ups), dan SW3V3 (TP5) meten — moet 0 V zijn in slaap.
+eerst J5 los (I2C-pull-ups), dan SW3V3 (TP5) en het VBUS-net (linkerpad R2) meten: beide moeten
+0 V zijn in slaap.
 
 ## 3. 32 kHz-kristal loopt
 
@@ -66,6 +93,8 @@ de interne RC loopt (stap 3).
 
 ## 5. Motorstroomkalibratie
 
+0. Vóór de eerste motorrun, zonder motor: TP5 ≈ 3,2–3,3 V zodra de firmware SW3V3 aanzet, nFAULT
+   (GPIO20) hoog, TP6 (IPROPI) ≈ 0 V in rust. Eerste run met de labvoeding op 1 A stroomgrens.
 1. Motor aan J2, multimeter (A-bereik) in serie met de motor.
 2. Meetrun via HA-script `Voerautomaat … meetrun` met `gain: low`, 5 s. Vergelijk `avg_ma` uit de
    entiteit **Meetrun** met de multimeter.
@@ -76,6 +105,9 @@ de interne RC loopt (stap 3).
 aanloopstroom in de gekozen range tegen ITRIP aan (zachte, trage start), probeer `current_limit: false`.
 
 ## 6. 3V3-dip bij wifi op een lege batterij
+
+Doe deze stap na de ingreep aan U4 uit stap 1.2. Zonder die ingreep faalt hij al rond 3,3–3,8 V
+(review §B1) en meet je het vermogenspad in plaats van de LDO.
 
 1. Labvoeding met een serieweerstand van 1 Ω (inwendige weerstand van vermoeide cellen) op J1.
 2. Scoop op TP2 (3V3) en TP4 (VBAT), trigger op 3V3 < 3,1 V, tijdbasis 1 ms/div.

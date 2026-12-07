@@ -90,6 +90,9 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
   gate-pull-down en Q2 half dichtsturen). De motor draait alleen op batterij (VM hangt vóór Q2).
 - **Bereikte grens: de ESP blijft binnen spec (≥ 3,0 V) tot een batterijspanning van 3,17 V worst
   case / 3,11 V typisch bij 100 mA** (1,06 V/cel op 3 cellen). Zie `docs/power-budget.md` §2.
+  **Geldt op de bestelde borden pas na een ingreep aan U4:** zolang de ESP wakker is tilt zijn
+  USB-D+-pull-up via U4 pin 5 de gate van Q2 op, en ligt de grens naar schatting op 3,8–3,9 V
+  (`docs/review-2026-12-07.md` §B1; nog te meten).
 - **Motoraanloop op een vermoeide batterij:** zonder de batterij-Schottky is dit niet meer in
   hardware gegarandeerd. Maatregelen: stroomregeling in de driver, zachte aanloop, snelle
   batterijbewaking tijdens het lopen (PWM omlaag, anders stoppen met `batterij_zwak`), geen wifi
@@ -101,7 +104,7 @@ BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
 
 ### 2.4 Details die de slaapstroom en veiligheid bepalen
 
-- Driver-VCC uit `SW3V3` (GPIO10, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/5, geen
+- Driver-VCC uit `SW3V3` (GPIO10, 100 kΩ pull-down) + 100 kΩ pull-downs op IN1/IN2 (GPIO4/7, geen
   interne pull bij reset): in deep sleep, tijdens boot, flashen of crash kan de motor niet lopen.
 - Alles wat alleen wakker stroom mag trekken hangt aan `SW3V3` of aan een GPIO die in slaap zweeft:
   driver-VCC, VREF-deler, nFAULT-pull-up, IMODE, Schmitt-trigger, knopvoeding (via BAT54), de

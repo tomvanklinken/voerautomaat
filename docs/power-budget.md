@@ -20,7 +20,7 @@ voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ la
 | P-FET batterijdeler (Q4) uit | VBAT | ~0 | 1 | IDSS ≤ 1 µA, gespecificeerd bij −30 V; bij 6,6 V veel minder, getal **niet gegeven** |
 | 2N7002 (Q5) uit, 1 MΩ gate-pull-up | VBAT | ~0 | 0,08 | IDSS ≤ 80 nA bij 60 V |
 | Q1, Q2 (aan, in serie) | VBAT | 0 | 0 | geen eigen verbruik |
-| S1M (USB-diode) in sper, via 100 kΩ gate-pull-down | VSYS | ~0 | **ONBEKEND** | IR ≤ 5 µA alleen bij 1000 V opgegeven; bij ≤ 6,6 V verwaarloosbaar, niet gespecificeerd |
+| M7 (USB-diode, was S1M: zelfde specificatie) in sper, via 100 kΩ gate-pull-down | VSYS | ~0 | **ONBEKEND** | IR ≤ 5 µA alleen bij 1000 V opgegeven; bij ≤ 6,6 V verwaarloosbaar, niet gespecificeerd |
 | CESD7V0D5 op knop-signaal (3,3 V) | 3V3 | ~0 | 0,03 | IR ≤ 30 nA @ 7 V |
 | overige CESD7V0D5 (op 0 V) | — | 0 | 0 | |
 | Knop: 1 MΩ pull-up | 3V3 | 0 | 0 | knop open (ingedrukt: 3 µA) |
@@ -34,7 +34,7 @@ voor microswitch en nFAULT zonder spanning. Met een LDO is batterijstroom ≈ la
 | Status-LED + 10 kΩ pull-up GPIO8 | 3V3 | 0 | 0 | pin zweeft hoog, LED uit |
 | BOOT 10 kΩ, EN 10 kΩ + 1 µF | 3V3 | 0 | ~0 | lekstroom C |
 | I2C 4,7 kΩ pull-ups | 3V3 | 0 | 0 | zolang een aangesloten module de lijn niet laag houdt |
-| USBLC6-2SC6 | VBUS = 0 | 0 | 0 | niet gevoed |
+| USBLC6-2SC6 | VBUS = 0 | 0 | 0 | niet gevoed in deep sleep (USB-PHY uit, D+ niet opgetrokken). Wakker voedt de D+-pull-up van de ESP het VBUS-net via U4: zie §2 |
 | MLCC-lekstroom (≈ 300 µF totaal) | | ~0,01 | ~0,1 | geen elco's gebruikt, die zouden µA's lekken |
 | **Totaal** | | **≈ 10** | **≈ 14 + ESP-max** | |
 
@@ -53,6 +53,15 @@ Aandachtspunten die het budget kunnen breken (alle firmware of montage):
 
 Pad: batterij → Q1 (ompool, AO3401A) → Q2 (vermogenspad, AO3401A) → VSYS → TPS7A2633 → 3V3.
 ESP32-C6 heeft ≥ 3,0 V nodig (module tabel 6-2).
+
+> **Voorbehoud (review 2026-12-07, §B1).** De berekening hieronder neemt aan dat de gate van Q2 op
+> 0 V staat. Op de bestelde borden klopt dat niet zolang de ESP wakker is: zijn USB-D+-pull-up voedt
+> via R10 en de diode in U4 (pin 1/6 naar pin 5) het VBUS-net, dat de gate van Q2 is en alleen R2
+> (100 kΩ) als last heeft. De gate staat dan op naar schatting 2,7–2,9 V, Q2 gaat pas open boven
+> ~3,7 V batterij en daaronder loopt VSYS via de body-diode (−0,7 V). De grens ligt dan op ongeveer
+> **3,8–3,9 V** (1,3 V/cel op 3 cellen) in plaats van 3,17 V. Schatting, nog te meten
+> (bringup.md stap 1.2). Na het optillen van pin 5 van U4, of het verwijderen van U4, geldt de
+> berekening hieronder weer.
 
 Bij 100 mA (wifi-sessie, gemiddeld):
 

@@ -16,6 +16,13 @@ footprint per pool een pijl naar de draadkant. De bestelde borden (commit `6036b
 pijlen nog niet; `hardware/fab/` in deze repo wel. Verder is het bord gelijk: alleen de opdruk van
 J1–J4 is gewijzigd, de routering niet.
 
+Onafhankelijke review van het bestelde bord op 2026-12-07:
+[docs/review-2026-12-07.md](docs/review-2026-12-07.md). Geen fout waardoor het bord niet werkt;
+wel één ontwerpfout (§B1): wakker tilt de USB-D+-pull-up van de ESP via U4 de gate van Q2 op,
+waardoor het bord bij een leger wordende batterij te vroeg uitvalt (geschat rond 3,8–3,9 V in
+plaats van 3,17 V; nog te meten). Ingreep: pin 5 van U4 optillen of U4 verwijderen, vooral voor het
+kattenbord op 3 cellen. De controles bij aankomst staan in [docs/bringup.md](docs/bringup.md).
+
 ## Repo
 
 | Map | Inhoud |
