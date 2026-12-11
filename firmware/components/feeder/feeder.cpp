@@ -887,9 +887,11 @@ void FeederComponent::loop() {
         }
       }
       break;
-    case Phase::SNTP:
-      if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED || in_phase > SNTP_TIMEOUT_MS) {
-        const bool ok = sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED;
+    case Phase::SNTP: {
+      // Read the status once: ESP-IDF's sntp_get_sync_status() resets COMPLETED to RESET on read
+      // (lwip/apps/sntp/sntp.c), so a second call here would report a successful sync as a time-out.
+      const bool ok = sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED;
+      if (ok || in_phase > SNTP_TIMEOUT_MS) {
         esp_sntp_stop();
         this->need_sntp_ = false;
         if (ok) {
@@ -903,6 +905,7 @@ void FeederComponent::loop() {
         go(Phase::PUBLISH);
       }
       break;
+    }
     case Phase::PUBLISH:
       if (this->clock_ok_) {
         this->state_.last_sync_utc = ::time(nullptr);
