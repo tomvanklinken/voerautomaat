@@ -14,13 +14,15 @@ linkerbovenhoek, bovenaanzicht (opdruk leesbaar, USB-C rechts).
   SNTP via de FortiGate op .130, OTA via retained `set/ota`, batterijmeting (6,06 V bij 6,0 V).
 - Afwijkingen: SW3V3 2,0 V tijdens boot (V3); B1 bevestigd maar zonder effect tot 3,4 V bij lage stroom
   (V4); firmwarefouten V8 (SNTP-status) en V9 (mDNS) verholpen; V5 en V7 open (firmware, niet blokkerend).
-- Open: stroom in serie en slaapstroom (stap 2, geen spullen), 5 koude starts (stap 3), drift (stap 4),
+- Open: slaapstroom (stap 2) overgeslagen, besluit Tom; wel nog VBUS/TP5 in slaap met de multimeter; 5 koude starts (stap 3), drift (stap 4),
   sensor (stap 8), motor (stap 5), vermoeide batterij (stap 6–7), OTA via `ota_mode`, eindtest in de automaat.
 - Sensor 8.1/8.2 gedaan: COM = kathode, JP2 op 1-2, `com_to_vcc: false` blijft. Originele print
   gearchiveerd in [original-vis/](original-vis/README.md).
 - Motor en sensor (meetrun 2 en 3) pass: 44–46 mA, 14,8 s per omwenteling, 1 spleet; `timeout_ms` naar 30000.
 - Blokkeerstroom 304 mA (5.3), `stall_ma` naar 175.
-- Volgende: nieuwe firmware op het bord (timeout_ms, stall_ma), dan stap 6–7 en de eindtest op C-cellen.
+- Firmware met de gemeten waarden staat op het bord (21:27, config hash 0x8b3a0c94).
+- Stap 6–7 pass op 4,4 / 4,2 / 3,6 V: geen brownout, voeding `ok` op 4,2 V (V12–V14 nieuw).
+- Volgende: eindtest in de automaat op 4 C-cellen, met volle hopper.
 
 ## Opstelling
 
@@ -101,12 +103,16 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 
 ### 2. Slaapstroom
 
+Besluit 2026-12-11 (Tom): de stroommeting wordt overgeslagen. Leeg binnen drie maanden betekent een
+fout. Let op: dat vangt alleen grove fouten. 4 C-alkalinecellen (≈ 7 Ah) zijn in drie maanden leeg bij
+≈ 3 mA gemiddeld; een slaapstroom van 100–200 µA (5–10× het doel) haalt nog jaren en valt zo niet op.
+
 | Datum | Stap | Verwacht | Gemeten | Oordeel |
 |---|---|---|---|---|
-| | 2 slaap bij 6,0 V, J3/J4 los | ≈ 10 µA berekend; pass ≤ 20 µA | | open |
-| | 2 slaap bij 4,5 V, J3/J4 los | idem | | open |
-| | 2 VBUS-net en TP5 in slaap | 0 V / 0 V | | open |
-| | 2 slaap met sensor en knop aan | ≤ 20 µA | | open |
+| | 2 slaap bij 6,0 V, J3/J4 los | ≈ 10 µA berekend; pass ≤ 20 µA | | overgeslagen: besluit Tom 2026-12-11, bewaken via de batterij in HA |
+| | 2 slaap bij 4,5 V, J3/J4 los | idem | | overgeslagen: besluit Tom 2026-12-11, bewaken via de batterij in HA |
+| | 2 VBUS-net en TP5 in slaap | 0 V / 0 V | | open (kan met alleen de multimeter) |
+| | 2 slaap met sensor en knop aan | ≤ 20 µA | | overgeslagen: besluit Tom 2026-12-11, bewaken via de batterij in HA |
 
 ### 3–4. Kristal en drift
 
@@ -142,9 +148,13 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 
 | Datum | Stap | Verwacht | Gemeten | Oordeel |
 |---|---|---|---|---|
-| | 6 wifi-sessie bij 3,6 / 3,4 / 3,2 V (1 Ω serie) | geen brownout; voor de vis (4 cellen) is 3,2 V = 0,8 V/cel | | open |
-| | 6 wifi-piekstroom bij 17 dBm | onbekend (niet in datasheet) | | open |
-| | 7 motoraanloop bij 3,4 V | geen brownout; anders `batterij_zwak` | | open |
+| | 6 wifi-sessie bij 3,6 / 3,4 / 3,2 V (1 Ω serie) | geen brownout; voor de vis (4 cellen) is 3,2 V = 0,8 V/cel | | aangepast voor 4 cellen, zie hieronder |
+| 2026-12-11 | 6/7 ronde 1: labvoeding 4,4 V (geen serie-R: voeding + draden gaven al ≈ 1,7 Ω bij de meetruns), RST + meetrun 5 s gain mid | geen brownout | wifi + MQTT ok; motor 5 s, 39 mA, aanloop 228 mA; VBAT 4388 → min 4078 mV; wifi daarna weer ok, SNTP ok; HA Batterij 4,39 V (24 %), Fout geen | pass |
+| 2026-12-11 | 6/7 ronde 2: 4,2 V, idem | geen brownout | VBAT 4272 → min **3947** mV; motor 5 s, 39 mA, aanloop 188 mA; geen reset, wifi voor en na ok | pass (brownout). Meetrun gebruikt alleen de bodem van 3050 mV, niet de motorgrens van 4000 mV |
+| 2026-12-11 | 6 ronde 3: 3,6 V (onder leeg voor 4 cellen, 3,8 V), RST, alleen wifi | geen brownout, geen reset-lus | wifi in ≈ 2 s, MQTT, SNTP ok, slaap; HA Batterij 3,66 V (0 %) | pass: ook B1 (V4) speelt voor de vis niet tot onder leeg |
+| | 6 wifi-piekstroom bij 17 dBm | onbekend (niet in datasheet) | | niet gemeten: geen scoop of stroomprobe |
+| | 7 motoraanloop bij 3,4 V | geen brownout; anders `batterij_zwak` | | aangepast, zie hieronder |
+| 2026-12-11 | 7 echte voeding (`feed_now` 1) bij 4,2 V, hopper niet vol | geen brownout; `ok` of `batterij_zwak` | `ok`, looptijd 2,9 s, 43 mA gemiddeld, piek 124 mA (zachte start), Batterij onder last 4,27 V; geen reset. Trommel stopte op de spleet: de meetruns hadden hem halverwege een omwenteling laten staan | pass; de motorgrens (4,0 V) greep niet in, want met zachte start zakt VBAT nauwelijks. Bewaking zelf dus niet op hardware getest |
 
 ### Eindtest in de automaat (4 C-cellen)
 
@@ -166,6 +176,7 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 | 2026-12-11 | `gain` | mid | mid (bevestigd) | loopstroom 44–46 mA: binnen het bereik van mid, te laag voor low |
 | 2026-12-11 | `pwm`, `current_limit`, `sensor_blank_ms` | 70, true, 500 | ongewijzigd | motor start goed met begrensde aanloop (≈ 290–310 mA); 500 ms is 3 % van een omwenteling, spleetbreedte onbekend (V11) |
 | 2026-12-11 | `stall_ma` | 250 | **175** | halverwege loopstroom 44–46 mA en blokkeerstroom 304 mA (stap 5.3); 250 lag maar 54 mA onder de blokkeerstroom, te krap als een vermoeide batterij de blokkeerstroom onder ITRIP laat zakken |
+| 2026-12-11 | (op het bord) | | commit `20981ad` via USB geflasht 21:27 | config hash 0x57baeb6a → 0x8b3a0c94; SNTP ok, Fout geen, Batterij 6,10 V |
 
 ## Bevindingen voor een volgende revisie
 
@@ -176,7 +187,7 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V1 | 2026-12-11 | `bringup.md` §1.1 zegt stroomgrens 50 mA, review §C3.1 zegt 100 mA | Begin op 50 mA; zakt +3V3 omdat de voeding begrenst (lege flash, ROM-herstarts), dan naar 100 mA. Docs gelijktrekken |
 | V2 | 2026-12-11 | `bringup.md` §1.6 flasht `kat.yaml`; §2.3 noemt de microswitch | Voor de vis: `vis.yaml`, en de IR-sensor in plaats van de microswitch |
 | V3 | 2026-12-11 | TP5 (SW3V3) staat op 2,0 V terwijl de ROM draait (lege flash, 4,58 V op J1). Verwacht 0 V: GPIO10 heeft volgens chip-datasheet v1.6 tabel 2-4 geen pull bij en na reset. Hypothese (niet bewezen): GPIO18 (IMODE) en GPIO20 (nFAULT) hebben een interne pull-up tijdens reset en voeden SW3V3 terug via hun 10 kΩ pull-ups naar SW3V3. Met RST ingedrukt zakt TP5 naar 0 V; welke pin het is (GPIO10 zelf of GPIO18/20 via de 10 kΩ) is daarmee nog niet beslist. J2 M1/M2 bleven op ≈ 0,3 V: de driver stuurt niet. Gevolg: de DRV8213-logica (VCC ≥ 1,65 V) is tijdens boot gevoed; dat de motor dan niet loopt, hangt alleen nog af van de 100 kΩ pull-downs op IN1/IN2 | Rev. B: pull-ups van IMODE en nFAULT niet aan SW3V3 hangen zolang hun GPIO's een reset-pull-up hebben, of andere GPIO's kiezen. Nameten: TP5 in deep sleep (stap 2) en met firmware |
-| V4 | 2026-12-11 | Review §B1 deels bevestigd: VBUS-net 2,5 V met de ESP wakker en zonder USB. Maar bij de lage stroom van de ROM (tientallen mA, niet gemeten) blijft VSYS gelijk aan de voeding tot 3,4 V en TP2 op 3,29 V: Q2 geleidt nog (VGS ≈ −0,9 V). De schatting van de review (uitval rond 3,8–3,9 V) klopt bij deze stroom niet | Geen ingreep aan U4 voor de vis (4 cellen: 3,4 V = 0,85 V/cel, onder `battery_empty_cell_mv` 950). Onder wifi-last (~300 mA) is het effect onbekend: stap 6. Voor de kat (3 cellen) daar beslissen |
+| V4 | 2026-12-11 | Review §B1 deels bevestigd: VBUS-net 2,5 V met de ESP wakker en zonder USB. Maar bij de lage stroom van de ROM (tientallen mA, niet gemeten) blijft VSYS gelijk aan de voeding tot 3,4 V en TP2 op 3,29 V: Q2 geleidt nog (VGS ≈ −0,9 V). De schatting van de review (uitval rond 3,8–3,9 V) klopt bij deze stroom niet | Geen ingreep aan U4 voor de vis (4 cellen: 3,4 V = 0,85 V/cel, onder `battery_empty_cell_mv` 950). Stap 6 (2026-12-11): wifi werkt ook op 3,6 V zonder reset, dus voor de vis afgesloten. Voor de kat (3 cellen, tot 2,85 V) blijft het open |
 | V5 | 2026-12-11 | Firmware: SNTP draait pas ná een geslaagde MQTT-verbinding (`feeder.cpp`, fase WAIT_INBOX → SNTP). Als de broker weigert of onbereikbaar is, krijgt het bord geen tijd, ook al werkt wifi, en voert het niet op schema | Firmware: SNTP direct na wifi starten, los van MQTT. Niet nodig voor deze bring-up |
 | V6 | 2026-12-11 | Geen bordfout: `ntp_server` stond op 172.31.255.129, maar de FortiGate zit op het IoT-VLAN op **172.31.255.130** (Tom). Vanaf de Mac antwoordt .130 op NTP | `secrets.yaml` aangepast naar .130; nieuwe firmware gaat er via OTA op (test van de OTA-route) |
 | V7 | 2026-12-11 | Firmware, cosmetisch: het bord gaat slapen zonder MQTT-DISCONNECT; Mosquitto meldt ~22 s later "exceeded timeout" (keepalive 15 s × 1,5). Waarschijnlijk is `esp_mqtt_client_disconnect` in de shutdown-hook van ESPHome asynchroon en is de deep sleep er eerder. Geen will-bericht ingesteld, dus HA zet niets op unavailable; sessie is persistent (`c0`) | Firmware: vóór `begin_sleep` expliciet disconnecten en kort (≤ 200 ms) wachten op `MQTT_EVENT_DISCONNECTED`. Niet nodig voor de werking |
@@ -184,3 +195,6 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V9 | 2026-12-11 | Firmware-config: ESPHome zette mDNS standaard aan (Tom zag het in de capture). Niet nodig: MQTT gaat naar een vast IP, mDNS komt niet over het IoT-VLAN en de native API wordt niet gebruikt | `mdns: disabled: true` in `common/feeder.yaml` (kat en vis). Flash 26,0 → 25,3 %. Netwerk-OTA en -logs voortaan met `--device <ip>` |
 | V10 | 2026-12-11 | Eerste meetrun (10 s, gain low) brak na 201 ms af met `aborted: true`, `vbat_rest_mv` 28: er stond geen spanning op J1 (bord liep op USB). De batterijbewaking deed wat ze moest: motor niet gestart, wifi weer aan, opdracht gewist. Wel: de meetrun-JSON zegt niet *waarom* hij afbrak | Firmware (klein): reden van afbreken in de meetrun-JSON zetten (`battery_low`, `timeout`, `fault`) |
 | V11 | 2026-12-11 | De meetrun telt alleen het binnengaan van de spleet (`switch_isr_`), dus `edges_ms` geeft de omlooptijd maar niet de breedte van de spleet. README stap 4 verwacht de spleetbreedte uit `edges_ms` voor `sensor_blank_ms`, `stop_on_leave` en `run_on_ms` | Firmware: in de meetrun ook het verlaten van de spleet vastleggen, of README aanpassen |
+| V12 | 2026-12-11 | `low_cell_mv` (1150 mV/cel, voor de vis 4,6 V) wordt ingesteld (`set_battery_thresholds`) maar nergens gebruikt: bij 4,39 V meldt het bord geen `batterij_zwak`. Die fout komt alleen uit een voeding die op de batterij afbreekt | Firmware: bij VBAT in rust < `low_cell_mv` × cellen `batterij_zwak` melden, of de instelling schrappen. Tot dan: HA-melding op Batterij-niveau |
+| V13 | 2026-12-11 | Na een koude start (RST) voert het bord `feed_now` uit vóór SNTP; "Laatste voeding" wordt dan 1970-01-01T00:00:05. De teller voor `max_portions_per_day` hangt daarmee waarschijnlijk aan dag 0. In het veld alleen na een batterijwissel | Firmware: tijdstempel en dagteller pas na een geldige klok vastleggen, of achteraf corrigeren na de sync |
+| V14 | 2026-12-11 | Alle motorstromen (44–46 mA lopend, 304 mA blokkerend) zijn gemeten met een lege of bijna lege hopper | Bij de eindtest met volle hopper de loopstroom nakijken tegen `stall_ma` 175 |
