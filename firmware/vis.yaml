@@ -8,16 +8,17 @@ substitutions:
   battery_empty_cell_mv: "950"
   default_schedule: "09:00,1,/2"
   sensor_type: ir_pair
-  com_to_vcc: "false"             # COM jumper JP2 at GND (default); set true if COM measures as anode
+  com_to_vcc: "false"             # measured 2026-12-11: COM (black) is the IR LED cathode, JP2 at GND
   edges_per_portion: "1"          # revolutions per portion (one slot per revolution)
   stop_on_leave: "false"          # stop when the slot is reached
   run_on_ms: "0"
   sensor_blank_ms: "500"          # leave the home slot before edges count
   debounce_us: "500"
-  timeout_ms: "15000"             # per-revolution time-out (missing pulse)
+  timeout_ms: "30000"             # per-revolution time-out (missing pulse); one revolution took 14.8 s
+                                  # at 6.0 V, pwm 70 (2026-12-11), slower on a tired battery
   pwm: "70"
-  stall_ma: "250"
-  gain: mid                       # small motor: 60-350 mA range
+  stall_ma: "175"                 # halfway between running 44-46 mA and stall 304 mA (ITRIP-limited), 2026-12-11
+  gain: mid                       # measured 2026-12-11: 44-46 mA running, start limited at ITRIP ~300 mA
   max_portions_per_day: "3"       # overfeeding fish is worse than a missed feed
   current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
   wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
