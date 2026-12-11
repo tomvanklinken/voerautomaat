@@ -1,0 +1,171 @@
+# Bring-up-logboek: visautomaat ("vis")
+
+Eerste bring-up van de controller in de vijver-voerautomaat. Procedure en pass-criteria:
+[bringup.md](bringup.md) en [review-2026-12-07.md](review-2026-12-07.md) §C. Dit logboek houdt
+per stap bij wat verwacht werd, wat gemeten is en het oordeel. Coördinaten: mm vanaf de
+linkerbovenhoek, bovenaanzicht (opdruk leesbaar, USB-C rechts).
+
+## Waar we staan
+
+**Stand 2026-12-11, 20:40** (bord 1, op de werkbank; kaart: [renders/bringup-map.png](renders/bringup-map.png)):
+
+- Klaar: stap 0 (visueel zonder loep, weerstanden, diodetest U4), stap 1 (eerste spanning, lage spanning,
+  ompolen, USB, USB + labvoeding), flashen, LED, wifi, MQTT (eigen Mosquitto-gebruiker), HA-discovery,
+  SNTP via de FortiGate op .130, OTA via retained `set/ota`, batterijmeting (6,06 V bij 6,0 V).
+- Afwijkingen: SW3V3 2,0 V tijdens boot (V3); B1 bevestigd maar zonder effect tot 3,4 V bij lage stroom
+  (V4); firmwarefouten V8 (SNTP-status) en V9 (mDNS) verholpen; V5 en V7 open (firmware, niet blokkerend).
+- Open: stroom in serie en slaapstroom (stap 2, geen spullen), 5 koude starts (stap 3), drift (stap 4),
+  sensor (stap 8), motor (stap 5), vermoeide batterij (stap 6–7), OTA via `ota_mode`, eindtest in de automaat.
+- Volgende: stap 8.1/8.2, diodetest van de sensordraden.
+
+## Opstelling
+
+| Gegeven | Waarde |
+|---|---|
+| Bord | besteld uit commit `6036bb7` (zonder pijlen bij de klemmen); welk exemplaar (1–5): _nog invullen_ |
+| Firmware | `firmware/vis.yaml`, commit _nog invullen_ |
+| Multimeter | aanwezig (type en µA-bereik: _nog invullen_) |
+| Labvoeding (stroombegrensd) | aanwezig (laagste stroomgrens: _nog invullen_) |
+| µA-meting | _nog invullen_ |
+| Scoop | geen |
+| Loep / microscoop | geen; telefooncamera met zoom |
+
+## Controles in de repo vóór de bring-up
+
+| Datum | Controle | Resultaat | Wie |
+|---|---|---|---|
+| 2026-12-11 | `firmware/tests/run_tests.sh` | 52 tests, 1165 checks, 0 fouten | zelf gedraaid |
+| 2026-12-11 | `esphome config vis.yaml` (ESPHome 2026.10.1, dummy-secrets) | geldig | zelf gedraaid |
+| 2026-12-11 | `esphome compile vis.yaml` | geslaagd (RAM 34,5 %, flash 26 %); strapping-waarschuwingen voor de bekende strap-pinnen | zelf gedraaid |
+
+## Metingen
+
+Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
+
+### 0. Zonder spanning
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| 2026-12-11 | 0.1 U2 pin-1-punt (19,5; 8,6) | linksboven | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 U3 pin-1-punt (12,4; 25,0) | rechtsboven, naar de module | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 U4 pin-1-merk (33,2; 39,0) | linksboven, weg van J6 | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 U5 (31,8; 56,4) | drie pootjes links | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 Q1 / Q2, Q4 / Q5 | enkel pootje links / rechts / boven | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 D1, D3–D7, D9, D10 | kathodestreep links | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 J1–J4 | draadopening naar de rand, pootjes doorgesoldeerd | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 JP1 / JP2 | open / 1-2 (GND) | ziet er goed uit (Tom, zonder vergroting; niet per onderdeel bevestigd) | pass, beperkt |
+| 2026-12-11 | 0.1 D2 LED | licht op als de firmware GPIO8 laag zet | rode LED brandt met firmware (Tom) | pass: polariteit goed |
+| 2026-12-11 | 0.2 TP4 VBAT–GND | stijgt naar > 100 kΩ | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 TP2 +3V3–GND | > 10 kΩ na opladen | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 VSYS (C3/C4)–GND | > 100 kΩ | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 VBUS-net (R2 linkerpad)–GND | ≈ 100 kΩ | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 TP5 SW3V3–GND | ≈ 74 kΩ | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 EN (C13) / BOOT (R13)–GND | niet 0 Ω (0 Ω alleen met knop ingedrukt) | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 J2 M1–M2 | open | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.2 J3 COM–GND (controle JP2) | ≈ 0 Ω | binnen verwachting volgens Tom; geen getallen doorgegeven | pass |
+| 2026-12-11 | 0.3 diodetest rood GND, zwart VBUS-net (rechterkapje D1) | 0,6–0,8 V; omgekeerd OL | binnen verwachting volgens Tom; geen getallen doorgegeven | pass: U4 goed om, USB mag |
+
+### 1. Eerste spanning (labvoeding op J1, zonder motor en sensor)
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| 2026-12-11 | 1.1 stroom bij 4,5 V | tientallen mA (lege flash: ROM herstart) | display labvoeding: 0 A (resolutie onbekend); voeding 4,58 V | open: geen spullen voor een meting in serie (2026-12-11) |
+| 2026-12-11 | 1.1 TP2 +3V3 | 3,27–3,33 V (TPS7A26 ±1 %) | 3,29 V | pass |
+| 2026-12-11 | 1.1 TP4 VBAT / VSYS | ≈ voeding (4,58 V) / ≈ voeding | 4,59 V / 4,58 V | pass |
+| 2026-12-11 | 1.1 TP5 SW3V3 | 0 V | **2,0 V** (lege flash, ROM draait) | **afwijking**, zie V3 |
+| 2026-12-11 | 1.1 VBUS-net (rechterkapje D1) | 0 V (geen B1) of 2,5–2,9 V (B1) | 2,5 V | B1 speelt, zie V4 |
+| 2026-12-11 | 1.1 J2 M1 / M2 tegen GND (zonder motor, ROM draait, SW3V3 2,0 V) | < 0,5 V (driver stuurt niet) | ≈ 0,3 V / ≈ 0,3 V | pass: uitgangen zweven, geen aansturing |
+| 2026-12-11 | 1.1 TP5 met RST ingedrukt | (diagnose V3) | 0 V | ESP in reset: geen terugvoeding; de 2,0 V ontstaat pas als de chip draait |
+| 2026-12-11 | 1.2 voeding 4,0 V (display): VSYS / TP2 | VSYS ≈ voeding; 0,5–0,7 V lager = B1 | 4,0 V / 3,29 V | pass: Q2 aan |
+| 2026-12-11 | 1.2 voeding 3,7 V (display): VSYS / TP2 | idem | 3,78 V / 3,29 V | pass: Q2 aan |
+| 2026-12-11 | 1.2 voeding 3,4 V (display): VSYS / TP2 | idem; review verwachtte TP2 < 3,0 V | 3,44 V / 3,29 V | pass: Q2 aan, geen B1-effect bij ROM-stroom |
+| 2026-12-11 | 1.3 ompolen | < 1 mA, niets warm; spanning blijft op de ingestelde waarde | 3,4 V (instelling uit 1.2): 0 A, 3,4 V; 4,5 V: 0 A, 4,5 V (display, resolutie tientallen mA) | pass: Q1 blokkeert |
+| 2026-12-11 | 1.4 alleen USB-C: TP2 / VSYS / TP4 / TP5 | 3,3 V / 4,0–4,3 V / ≈ 0 V / ≈ 2 V (V3) | "precies zoals verwacht" (Tom; geen getallen) | pass |
+| 2026-12-11 | 1.4 Mac ziet het bord | USB JTAG/serial debug unit | `/dev/cu.usbmodem101`, Espressif "USB JTAG_serial debug unit" (VID 0x303A, PID 0x1001) | pass |
+| 2026-12-11 | 1.4 `esptool flash-id` (alleen lezen) | ESP32-C6, 8 MB flash, 40 MHz | ESP32-C6, 8 MB (fabrikant 0x20, device 0x4017), 40 MHz, BASE MAC 84:c7:bb:2d:ae:74. Eerste poging: poort "busy" (bootlus van de lege flash), tweede lukte | pass |
+| 2026-12-11 | 1.5 USB + labvoeding 3,4 V en 4,5 V: TP4 / VSYS / TP2 | TP4 = voeding (niet hoger: geen terugvoeding van USB naar de batterij), VSYS 4,0–4,3 V bij 3,4 V, TP2 ≈ 3,3 V | "zoals verwacht" (Tom; geen getallen) | pass |
+| 2026-12-11 | 1.6 flashen `vis.yaml` via USB (ESPHome 2026.10.1) | upload slaagt, bord start | 1 090 160 bytes geschreven, hash geverifieerd | pass |
+| 2026-12-11 | 1.6 wifi | verbindt met het IoT-VLAN | verbonden, IP 172.31.255.185 (volgens Mosquitto-log) | pass |
+| 2026-12-11 | 1.6 MQTT naar 172.31.255.172:1883 | verbonden | `Connection refused 0x5`; Mosquitto: "not authorised" (login onbekend of fout wachtwoord) | fail: login in Mosquitto aanmaken/corrigeren (Tom) |
+| 2026-12-11 | 1.6 MQTT na nieuwe Mosquitto-gebruiker `voerautomaat` en herflashen (19:46) | verbonden | verbonden (Mosquitto: `u'voerautomaat'`); HA maakt 22 entiteiten via discovery; RSSI −60 dBm | pass |
+| 2026-12-11 | 1.6 SNTP naar 172.31.255.129 | tijd binnen 15 s | `ntp_timeout`; verkeerd adres, de FortiGate is .130 (V6) | fail: config, opgelost in de volgende firmware |
+| 2026-12-11 | 1.6 Batterij-entiteit op alleen USB | ≈ 0 V (TP4 ≈ 0 V) | `unknown` | open: nakijken met labvoeding op J1 |
+| 2026-12-11 | Batterij-entiteit met labvoeding 6,0 V op J1 | ≈ 6,0 V (deler 147/47, ADC ongekalibreerd ±?) | 6,06 V, niveau 94 % | pass (+1 %) |
+| 2026-12-11 | SNTP naar .130 (na OTA) | tijd binnen 15 s | sync lukt (~2 s), maar firmware meldt `ntp_timeout` en "No valid clock" (seriële log 20:30:51 en 20:31:13); klok geldig bij de wekbeurt daarna | fail: firmwarefout V8, fix gebouwd |
+| 2026-12-11 | SNTP met fix V8 + mDNS uit (V9), via USB geflasht, daarna RST | tijd binnen 15 s, "Fout" = geen | "SNTP sync ok" 4,6 s na MQTT; "Fout" geen, "Laatste sync" 20:36:28, config hash 0x57baeb6a; wakker van wifi-verbinding tot slaap ≈ 5 s; slaapt 86 400 s (sync), volgende voeding 13-12 09:00 | pass |
+| 2026-12-11 | 1.6 deep sleep na mislukte sessie | "Sleeping" | "No valid clock, retry in 60 s", USB verdwijnt, bord wordt na 60 s weer wakker | pass |
+
+### 2. Slaapstroom
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| | 2 slaap bij 6,0 V, J3/J4 los | ≈ 10 µA berekend; pass ≤ 20 µA | | open |
+| | 2 slaap bij 4,5 V, J3/J4 los | idem | | open |
+| | 2 VBUS-net en TP5 in slaap | 0 V / 0 V | | open |
+| | 2 slaap met sensor en knop aan | ≤ 20 µA | | open |
+
+### 3–4. Kristal en drift
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| 2026-12-11 | 3 Klokbron na 5 koude starts | `kristal` elke keer | `kristal` na flashen + RST (USB), na OTA, en na flashen + RST (USB + 6,0 V). Nog geen start ná echt spanningsloos maken | open: 5× voeding los/vast |
+| | 4 drift over 24 h | ≤ 1 min/dag; verwacht ~2 s | | open |
+
+### 8. Sensor (IR-spleetsensor, groen TX / bruin RX / zwart COM)
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| | 8.1 diodetest groen ↔ zwart | geleidt met rood op groen → COM = kathode, JP2 op GND | | open |
+| | 8.2 VF IR-LED (diodetest) | 1,1–1,5 V (aanname datasheet-notes §9) | | open |
+| | 8.3 `signal_max_mv` / `signal_min_mv` | > 1900 / < 900 mV (Schmitt-drempels bij 3 V) | | open |
+| | 8.3 `edges` per omwenteling | 1 | | open |
+| | 8.3 spleetbreedte uit `edges_ms` | onbekend, voor `sensor_blank_ms` | | open |
+
+### 5. Motor (labvoeding, stroomgrens 1 A)
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| | 5.0 TP5 SW3V3 met firmware aan | 3,2–3,3 V | | open |
+| | 5.0 nFAULT (GPIO20) / TP6 IPROPI in rust | hoog / ≈ 0 V | | open |
+| | 5.2 loopstroom, meetrun vs multimeter | binnen ±10 % | | open |
+| | 5.3 blokkeerstroom | onbekend; begrensd door ITRIP van de gekozen gain | | open |
+
+### 6–7. Vermoeide batterij
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| | 6 wifi-sessie bij 3,6 / 3,4 / 3,2 V (1 Ω serie) | geen brownout; voor de vis (4 cellen) is 3,2 V = 0,8 V/cel | | open |
+| | 6 wifi-piekstroom bij 17 dBm | onbekend (niet in datasheet) | | open |
+| | 7 motoraanloop bij 3,4 V | geen brownout; anders `batterij_zwak` | | open |
+
+### Eindtest in de automaat (4 C-cellen)
+
+| Datum | Stap | Verwacht | Gemeten | Oordeel |
+|---|---|---|---|---|
+| | knop → 1 portie | 1 omwenteling, stopt op de spleet | | open |
+| | schema `09:00,1,/2` | voert op tijd, meldt in HA | | open |
+| | MQTT naar HA | entiteiten verschijnen, heartbeat | | open |
+| | terug in slaap | slaapstroom als stap 2 | | open |
+| 2026-12-11 | OTA via retained `set/ota` (url + md5), labvoeding 6,0 V op J1; binary tijdelijk in HA `/local` (na de test verwijderd) | bord haalt de binary bij de volgende wifi-sessie, meldt de nieuwe firmware, wist `set/ota` | 20:26:57 verbonden (oude firmware), daarna sessies om 20:27:23 en 20:28:31; config hash 0xf5d8e968 → **0x06d07aee**; retained `set/ota` gewist door het bord | pass (seriële log ontbrak; volgorde uit Mosquitto-log) |
+| | OTA via `set/ota_mode` ON + `esphome upload --device <ip>` | bord blijft na wekken wakker (max. 30 min), upload slaagt | | open |
+
+## Wijzigingen in `firmware/vis.yaml`
+
+| Datum | Instelling | Was (aanname) | Wordt | Op grond van |
+|---|---|---|---|---|
+
+## Bevindingen voor een volgende revisie
+
+Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden.
+
+| # | Datum | Bevinding | Gevolg / voorstel |
+|---|---|---|---|
+| V1 | 2026-12-11 | `bringup.md` §1.1 zegt stroomgrens 50 mA, review §C3.1 zegt 100 mA | Begin op 50 mA; zakt +3V3 omdat de voeding begrenst (lege flash, ROM-herstarts), dan naar 100 mA. Docs gelijktrekken |
+| V2 | 2026-12-11 | `bringup.md` §1.6 flasht `kat.yaml`; §2.3 noemt de microswitch | Voor de vis: `vis.yaml`, en de IR-sensor in plaats van de microswitch |
+| V3 | 2026-12-11 | TP5 (SW3V3) staat op 2,0 V terwijl de ROM draait (lege flash, 4,58 V op J1). Verwacht 0 V: GPIO10 heeft volgens chip-datasheet v1.6 tabel 2-4 geen pull bij en na reset. Hypothese (niet bewezen): GPIO18 (IMODE) en GPIO20 (nFAULT) hebben een interne pull-up tijdens reset en voeden SW3V3 terug via hun 10 kΩ pull-ups naar SW3V3. Met RST ingedrukt zakt TP5 naar 0 V; welke pin het is (GPIO10 zelf of GPIO18/20 via de 10 kΩ) is daarmee nog niet beslist. J2 M1/M2 bleven op ≈ 0,3 V: de driver stuurt niet. Gevolg: de DRV8213-logica (VCC ≥ 1,65 V) is tijdens boot gevoed; dat de motor dan niet loopt, hangt alleen nog af van de 100 kΩ pull-downs op IN1/IN2 | Rev. B: pull-ups van IMODE en nFAULT niet aan SW3V3 hangen zolang hun GPIO's een reset-pull-up hebben, of andere GPIO's kiezen. Nameten: TP5 in deep sleep (stap 2) en met firmware |
+| V4 | 2026-12-11 | Review §B1 deels bevestigd: VBUS-net 2,5 V met de ESP wakker en zonder USB. Maar bij de lage stroom van de ROM (tientallen mA, niet gemeten) blijft VSYS gelijk aan de voeding tot 3,4 V en TP2 op 3,29 V: Q2 geleidt nog (VGS ≈ −0,9 V). De schatting van de review (uitval rond 3,8–3,9 V) klopt bij deze stroom niet | Geen ingreep aan U4 voor de vis (4 cellen: 3,4 V = 0,85 V/cel, onder `battery_empty_cell_mv` 950). Onder wifi-last (~300 mA) is het effect onbekend: stap 6. Voor de kat (3 cellen) daar beslissen |
+| V5 | 2026-12-11 | Firmware: SNTP draait pas ná een geslaagde MQTT-verbinding (`feeder.cpp`, fase WAIT_INBOX → SNTP). Als de broker weigert of onbereikbaar is, krijgt het bord geen tijd, ook al werkt wifi, en voert het niet op schema | Firmware: SNTP direct na wifi starten, los van MQTT. Niet nodig voor deze bring-up |
+| V6 | 2026-12-11 | Geen bordfout: `ntp_server` stond op 172.31.255.129, maar de FortiGate zit op het IoT-VLAN op **172.31.255.130** (Tom). Vanaf de Mac antwoordt .130 op NTP | `secrets.yaml` aangepast naar .130; nieuwe firmware gaat er via OTA op (test van de OTA-route) |
+| V7 | 2026-12-11 | Firmware, cosmetisch: het bord gaat slapen zonder MQTT-DISCONNECT; Mosquitto meldt ~22 s later "exceeded timeout" (keepalive 15 s × 1,5). Waarschijnlijk is `esp_mqtt_client_disconnect` in de shutdown-hook van ESPHome asynchroon en is de deep sleep er eerder. Geen will-bericht ingesteld, dus HA zet niets op unavailable; sessie is persistent (`c0`) | Firmware: vóór `begin_sleep` expliciet disconnecten en kort (≤ 200 ms) wachten op `MQTT_EVENT_DISCONNECTED`. Niet nodig voor de werking |
+| V8 | 2026-12-11 | Firmwarefout, gevonden met de seriële log: na elke koude start meldt het bord `ntp_timeout` binnen ~2 s na MQTT en slaapt het 60 s met "No valid clock", terwijl de sync wél lukt. Oorzaak: `feeder.cpp` (fase SNTP) roept `sntp_get_sync_status()` twee keer aan; ESP-IDF zet COMPLETED bij het lezen terug op RESET (`lwip/apps/sntp/sntp.c` r. 82–88), dus de tweede lezing ziet een time-out. De RTC-tijd is wel gezet, daardoor werkt de volgende wekbeurt toch en zet PUBLISH "Laatste sync" | Opgelost in `feeder.cpp`: status één keer lezen. Host-tests (52) groen; op hardware bevestigd 2026-12-11 20:36 ("SNTP sync ok", Fout = geen). Kleinigheid: na een koude start logt de drift-regel een onzinnig groot getal (RTC begon op 0). Los daarvan: `last_sync_utc` alleen bij een geslaagde sync zetten |
+| V9 | 2026-12-11 | Firmware-config: ESPHome zette mDNS standaard aan (Tom zag het in de capture). Niet nodig: MQTT gaat naar een vast IP, mDNS komt niet over het IoT-VLAN en de native API wordt niet gebruikt | `mdns: disabled: true` in `common/feeder.yaml` (kat en vis). Flash 26,0 → 25,3 %. Netwerk-OTA en -logs voortaan met `--device <ip>` |
