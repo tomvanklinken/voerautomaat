@@ -32,6 +32,11 @@ logger:
   hardware_uart: USB_SERIAL_JTAG
   level: INFO
 
+# No mDNS: the board talks MQTT to a fixed IP, mDNS does not cross the IoT VLAN and the native API
+# is not used. Saves the announcements on every wake. Network OTA/logs: use --device <ip>.
+mdns:
+  disabled: true
+
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
