@@ -16,7 +16,11 @@ linkerbovenhoek, bovenaanzicht (opdruk leesbaar, USB-C rechts).
   (V4); firmwarefouten V8 (SNTP-status) en V9 (mDNS) verholpen; V5 en V7 open (firmware, niet blokkerend).
 - Open: stroom in serie en slaapstroom (stap 2, geen spullen), 5 koude starts (stap 3), drift (stap 4),
   sensor (stap 8), motor (stap 5), vermoeide batterij (stap 6–7), OTA via `ota_mode`, eindtest in de automaat.
-- Volgende: stap 8.1/8.2, diodetest van de sensordraden.
+- Sensor 8.1/8.2 gedaan: COM = kathode, JP2 op 1-2, `com_to_vcc: false` blijft. Originele print
+  gearchiveerd in [original-vis/](original-vis/README.md).
+- Motor en sensor (meetrun 2 en 3) pass: 44–46 mA, 14,8 s per omwenteling, 1 spleet; `timeout_ms` naar 30000.
+- Blokkeerstroom 304 mA (5.3), `stall_ma` naar 175.
+- Volgende: nieuwe firmware op het bord (timeout_ms, stall_ma), dan stap 6–7 en de eindtest op C-cellen.
 
 ## Opstelling
 
@@ -115,10 +119,12 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 
 | Datum | Stap | Verwacht | Gemeten | Oordeel |
 |---|---|---|---|---|
-| | 8.1 diodetest groen ↔ zwart | geleidt met rood op groen → COM = kathode, JP2 op GND | | open |
-| | 8.2 VF IR-LED (diodetest) | 1,1–1,5 V (aanname datasheet-notes §9) | | open |
-| | 8.3 `signal_max_mv` / `signal_min_mv` | > 1900 / < 900 mV (Schmitt-drempels bij 3 V) | | open |
-| | 8.3 `edges` per omwenteling | 1 | | open |
+| 2026-12-11 | 8.1 diodetest groen ↔ zwart | geleidt met rood op groen → COM = kathode, JP2 op GND | rood op groen: 1,0 V; omgekeerd: OL. Opdruk originele print: groen `TX+`, bruin `RX+`, zwart `COM−` | pass: JP2 op 1-2, `com_to_vcc: false` blijft |
+| 2026-12-11 | 8.2 VF IR-LED (diodetest) | 1,1–1,5 V (aanname datasheet-notes §9) | 1,0 V | pass, net onder de verwachting (diodestand meet bij lage stroom); bruin ↔ zwart beide richtingen OL (fototransistor donker), lichtgevoeligheid niet getest: blijkt bij 8.3 |
+| 2026-12-11 | 8.3 `signal_max_mv` / `signal_min_mv` | > 1900 / < 900 mV (Schmitt-drempels bij 3 V) | meetrun 1: 3275 / 3262 mV, 10 s lang hoog | fail of te kort: nooit laag, dus geen licht op de fototransistor gezien; uitzoeken |
+| 2026-12-11 | 8.3 `edges` per omwenteling | 1 | meetrun 1: 0 flanken in 10 s | open: weten of de trommel een hele omwenteling maakte |
+| 2026-12-11 | 8.3 meetrun 2: 20 s, gain mid | signaal < 900 en > 1900 mV, flanken | `signal_min_mv` 87, `signal_max_mv` 3279; 2 flanken op 4358 en 19194 ms, dus één omwenteling ≈ 14,8 s | pass: sensor werkt; run 1 (10 s) ving de spleet niet |
+| 2026-12-11 | 8.3 meetrun 3: 20 s, gain mid | idem, 1⅓ omwenteling | signaal 91–3278 mV; 1 flank op 14103 ms (start 0,8 s na de spleet van run 2, past bij 14,8 s per omwenteling); Tom ziet ≈ 1⅓ slag, juiste draairichting; `avg_ma` 46, `peak_ma` 286 | pass: één spleet per omwenteling, M1 = oranje, M2 = grijs is de goede richting |
 | | 8.3 spleetbreedte uit `edges_ms` | onbekend, voor `sensor_blank_ms` | | open |
 
 ### 5. Motor (labvoeding, stroomgrens 1 A)
@@ -128,7 +134,9 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 | | 5.0 TP5 SW3V3 met firmware aan | 3,2–3,3 V | | open |
 | | 5.0 nFAULT (GPIO20) / TP6 IPROPI in rust | hoog / ≈ 0 V | | open |
 | | 5.2 loopstroom, meetrun vs multimeter | binnen ±10 % | | open |
-| | 5.3 blokkeerstroom | onbekend; begrensd door ITRIP van de gekozen gain | | open |
+| 2026-12-11 | 5.2 meetrun 1: 10 s, gain low, labvoeding 6,0 V / 1 A | motor draait, loopstroom onbekend | draait 10 s; `avg_ma` 52, `inrush_ma`/`peak_ma` 314, `vbat_rest_mv` 6108, `vbat_min_mv` 5257, niet afgebroken. Geen multimeter in serie | deels: 52 mA ligt ver onder het bereik van gain low (350 mA–2 A, IPROPI ≈ 38 mV), dus onnauwkeurig; herhalen met gain mid |
+| 2026-12-11 | 5.2 meetrun 2: 20 s, gain mid, 6,0 V | loopstroom binnen bereik mid | `avg_ma` 44, `inrush_ma`/`peak_ma` 310 (= ITRIP mid 312 mA: aanloop begrensd), `vbat_min_mv` 5273 | pass voor de meting; geen multimeter in serie ter controle |
+| 2026-12-11 | 5.3 blokkeerstroom: meetrun 5 s, gain mid, trommel tegengehouden | begrensd door ITRIP mid (312 mA) | `avg_ma` 304, `peak_ma` 312, `inrush_ma` 298, `vbat_min_mv` 5601; labvoeding 0,21 A | pass: tegen ITRIP. Labvoeding = pwm 70 % × 304 mA ≈ 213 mA, dus de IPROPI-meting klopt met de voeding (≈ 1 %) |
 
 ### 6–7. Vermoeide batterij
 
@@ -153,6 +161,11 @@ Oordeel: **pass**, **fail**, of **open** (niet gemeten / nog te doen).
 
 | Datum | Instelling | Was (aanname) | Wordt | Op grond van |
 |---|---|---|---|---|
+| 2026-12-11 | `timeout_ms` | 15000 | **30000** | één omwenteling duurt 14,8 s bij 6,0 V en pwm 70 (meetrun 2 en 3); 15 s zou al op een volle batterij afslaan, op een vermoeide batterij draait de motor trager |
+| 2026-12-11 | `com_to_vcc` | false | false (bevestigd) | diodetest 8.1: COM is de kathode |
+| 2026-12-11 | `gain` | mid | mid (bevestigd) | loopstroom 44–46 mA: binnen het bereik van mid, te laag voor low |
+| 2026-12-11 | `pwm`, `current_limit`, `sensor_blank_ms` | 70, true, 500 | ongewijzigd | motor start goed met begrensde aanloop (≈ 290–310 mA); 500 ms is 3 % van een omwenteling, spleetbreedte onbekend (V11) |
+| 2026-12-11 | `stall_ma` | 250 | **175** | halverwege loopstroom 44–46 mA en blokkeerstroom 304 mA (stap 5.3); 250 lag maar 54 mA onder de blokkeerstroom, te krap als een vermoeide batterij de blokkeerstroom onder ITRIP laat zakken |
 
 ## Bevindingen voor een volgende revisie
 
@@ -169,3 +182,5 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V7 | 2026-12-11 | Firmware, cosmetisch: het bord gaat slapen zonder MQTT-DISCONNECT; Mosquitto meldt ~22 s later "exceeded timeout" (keepalive 15 s × 1,5). Waarschijnlijk is `esp_mqtt_client_disconnect` in de shutdown-hook van ESPHome asynchroon en is de deep sleep er eerder. Geen will-bericht ingesteld, dus HA zet niets op unavailable; sessie is persistent (`c0`) | Firmware: vóór `begin_sleep` expliciet disconnecten en kort (≤ 200 ms) wachten op `MQTT_EVENT_DISCONNECTED`. Niet nodig voor de werking |
 | V8 | 2026-12-11 | Firmwarefout, gevonden met de seriële log: na elke koude start meldt het bord `ntp_timeout` binnen ~2 s na MQTT en slaapt het 60 s met "No valid clock", terwijl de sync wél lukt. Oorzaak: `feeder.cpp` (fase SNTP) roept `sntp_get_sync_status()` twee keer aan; ESP-IDF zet COMPLETED bij het lezen terug op RESET (`lwip/apps/sntp/sntp.c` r. 82–88), dus de tweede lezing ziet een time-out. De RTC-tijd is wel gezet, daardoor werkt de volgende wekbeurt toch en zet PUBLISH "Laatste sync" | Opgelost in `feeder.cpp`: status één keer lezen. Host-tests (52) groen; op hardware bevestigd 2026-12-11 20:36 ("SNTP sync ok", Fout = geen). Kleinigheid: na een koude start logt de drift-regel een onzinnig groot getal (RTC begon op 0). Los daarvan: `last_sync_utc` alleen bij een geslaagde sync zetten |
 | V9 | 2026-12-11 | Firmware-config: ESPHome zette mDNS standaard aan (Tom zag het in de capture). Niet nodig: MQTT gaat naar een vast IP, mDNS komt niet over het IoT-VLAN en de native API wordt niet gebruikt | `mdns: disabled: true` in `common/feeder.yaml` (kat en vis). Flash 26,0 → 25,3 %. Netwerk-OTA en -logs voortaan met `--device <ip>` |
+| V10 | 2026-12-11 | Eerste meetrun (10 s, gain low) brak na 201 ms af met `aborted: true`, `vbat_rest_mv` 28: er stond geen spanning op J1 (bord liep op USB). De batterijbewaking deed wat ze moest: motor niet gestart, wifi weer aan, opdracht gewist. Wel: de meetrun-JSON zegt niet *waarom* hij afbrak | Firmware (klein): reden van afbreken in de meetrun-JSON zetten (`battery_low`, `timeout`, `fault`) |
+| V11 | 2026-12-11 | De meetrun telt alleen het binnengaan van de spleet (`switch_isr_`), dus `edges_ms` geeft de omlooptijd maar niet de breedte van de spleet. README stap 4 verwacht de spleetbreedte uit `edges_ms` voor `sensor_blank_ms`, `stop_on_leave` en `run_on_ms` | Firmware: in de meetrun ook het verlaten van de spleet vastleggen, of README aanpassen |
