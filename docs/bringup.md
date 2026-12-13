@@ -57,7 +57,7 @@ De module komt met lege flash: de ROM start, vindt geen firmware en blijft herst
    "USB JTAG/serial debug unit".
 5. USB-C plus batterij 4,5 V: **pass:** geen stroom ván USB náár de batterij (stroom door de labvoeding
    is ≥ 0, nooit negatief).
-6. Eerste flash via USB: `esphome run kat.yaml`.
+6. Eerste flash via USB: `esphome run kat-local.yaml`.
 
 ## 2. Slaapstroom ≤ 20 µA
 

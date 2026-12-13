@@ -1,0 +1,11 @@
+# Voerautomaat kat, built by the ESPHome Device Builder straight from GitHub
+# (github.com/tomvanklinken/voerautomaat, firmware/kat.yaml). Secrets come from the Device
+# Builder's own secrets.yaml (voerautomaat_* and wifi_*, see firmware/secrets.yaml.example).
+# Copied once by deploy-device-builder.sh; a release is a push to main plus the version in
+# input_text.voerautomaat_firmware_versie (PLAN.md §3.6).
+packages:
+  voerautomaat:
+    url: https://github.com/tomvanklinken/voerautomaat
+    ref: main
+    files: [firmware/kat.yaml]
+    refresh: 0s

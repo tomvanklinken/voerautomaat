@@ -350,9 +350,11 @@ wifi-RSSI, wekreden, heartbeat, verbonden, wektijd vorige keer, verbindtijd HA, 
 ### 3.6 Firmware-updates (ESPHome Update Manager)
 
 1. `esphome: project: version` in `firmware/common/feeder.yaml` ophogen.
-2. Firmware naar de ESPHome Device Builder in HA kopiëren: `firmware/deploy-device-builder.sh`
-   (zet `vis.yaml` neer als `/config/esphome/voerautomaat-vis.yaml`, zonder secrets; de Device
-   Builder heeft eigen `voerautomaat_…`-secrets in zijn gedeelde `secrets.yaml`).
+2. Naar `main` op GitHub pushen. De Device Builder bouwt rechtstreeks uit de repository:
+   `/config/esphome/voerautomaat-kat.yaml` en `-vis.yaml` zijn alleen een verwijzing naar
+   `firmware/kat.yaml` / `vis.yaml` op `main` (`firmware/device-builder/`, eenmalig neergezet met
+   `firmware/deploy-device-builder.sh`; `refresh: 0s`, dus elke build haalt `main` opnieuw). Secrets
+   komen uit de gedeelde `secrets.yaml` van de Device Builder (`voerautomaat_…` en `wifi_…`).
 3. Nieuwe versie in `input_text.voerautomaat_firmware_versie` zetten.
 4. Bij zijn volgende check-in ziet het bord een nieuwere versie dan de eigen en blijft het wakker
    (max. 15 min). De ESPHome Update Manager (HACS, KriVaTri, auto-update met scope "project")

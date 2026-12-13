@@ -113,9 +113,12 @@ bereiken.
 cd firmware
 cp secrets.yaml.example secrets.yaml   # echte waarden invullen, nooit committen
 tests/run_tests.sh                     # host-tests van de pure C++-kern
-esphome compile kat.yaml
-esphome run kat.yaml                   # eerste keer via USB-C
+esphome run kat-local.yaml             # via USB-C, met de component uit deze checkout
 ```
+
+`kat.yaml` en `vis.yaml` halen de `feeder`-component van GitHub (`main`); zo bouwt de ESPHome Device
+Builder ze rechtstreeks uit deze repository (`firmware/device-builder/`, net als de DBH's). Voor een
+USB-build van lokale wijzigingen zijn er `kat-local.yaml` en `vis-local.yaml`.
 
 Secrets sinds de native API (zie `secrets.yaml.example`), met het voorvoegsel `voerautomaat_` omdat
 de Device Builder één `secrets.yaml` deelt met andere apparaten: `voerautomaat_api_encryption_key`

@@ -1,0 +1,11 @@
+# USB build of kat.yaml with the feeder component from this checkout instead of GitHub:
+#   esphome run kat-local.yaml
+# The local source below is loaded after the GitHub one from common/feeder.yaml and wins.
+packages:
+  device: !include kat.yaml
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [feeder]
