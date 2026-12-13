@@ -183,19 +183,23 @@ draaien alleen na akkoord van Tom.
 | Stap | Verwacht | Gemeten | Resultaat |
 |---|---|---|---|
 | Eigen ESPHome-apparaat in HA, toegevoegd op IP | entiteiten `sensor.voerautomaat_vis_...` zonder `_2` | 15:10 toegevoegd door Tom; ids zijn `sensor.achtertuin_voerautomaat_vis_...` (V24), geen `_2`; projectversie 2.0.0, klokbron kristal, batterij 5,99 V | pass |
-| Schema wijzigen terwijl het bord slaapt | "instellingen toegepast" `nee`, na de volgende check-in `ja` | | open |
+| Schema wijzigen terwijl het bord slaapt | "instellingen toegepast" `nee`, na de volgende check-in `ja` | config `{}` en pauze `0` gezet terwijl het bord sliep: `nee`; na de knop-wekbeurt van 15:16 (Tom) `ja`, Config toegepast `{}`, Pauze toegepast `0` | pass |
 | Voer nu = 2 | precies 2 porties, één keer; teller terug op 0; ook na een RST tijdens de motor niet opnieuw | | open |
 | Wakker blijven aan / "Ga slapen" | blijft wakker (max. 30 min) / slaapt meteen, schakelaar uit | | open |
 | Nieuwe projectversie aangekondigd | Update Manager flasht bij de volgende check-in, zonder handmatige timing | | open |
 | `sunrise+15,1,/3` | "Volgende voeding" = zonsopgang + 15 min op een dag met dagnummer deelbaar door 3 (eerste: 2026-12-15 ≈ 09:00) | 2026-12-15 07:54:33 UTC (08:54 lokaal); HA `sun.sun`: zonsopgang 14-12 07:37:56 UTC, de 15e ~1,5 min later | pass |
 | Bodemtemperatuur-template op −1 (gesimuleerd) | geplande voeding overgeslagen, resultaat `overgeslagen_vorst (-1.0 C)` | | open |
-| Wektijd per check-in in de log | `Sleeping … awake x s` en sensor "Wektijd vorige keer"; ≥ 10 check-ins, ook "Verbindtijd HA" | eerste start: wifi 15:09:31, SNTP ok 15:09:35, HA 41 s na wifi (incl. handmatig toevoegen, niet representatief), `Sleeping 86399 s (sync), awake 50.9 s` | loopt (1/10) |
+| Wektijd per check-in in de log | `Sleeping … awake x s` en sensor "Wektijd vorige keer"; ≥ 10 check-ins, ook "Verbindtijd HA" | eerste start: wifi 15:09:31, SNTP ok 15:09:35, HA 41 s na wifi (incl. handmatig toevoegen, niet representatief), `Sleeping 86399 s (sync), awake 50.9 s`. Knop-wekbeurt 15:16: HA **8,0 s** na wifi | loopt (2/10) |
 
 Flash 2026-12-13 15:05: oude firmware en de volledige flash (8 MB, met NVS) bewaard in
 `firmware/.esphome/backup/vis-20981ad/` (lokaal, gitignored; bevat secrets). Nieuwe firmware via USB,
 config hash 0x4c9bff28. Het bord bleef na het flashen in de ROM-bootloader (reset over USB hielp niet);
 na RST door Tom startte de app. Eerste check-in zonder packages in HA: alle helpers gemeld als
 ontbrekend (`ha_waarde_ontbreekt`), zoals verwacht.
+
+Knop-wekbeurt 2026-12-13 15:16 (Tom, zonder hopper): vorstcheck eerst (7,4 °C, voeren), 1 portie `ok`,
+15,9 s, gemiddeld 44 mA, piek 90 mA, batterij onder last 5,35 V; check-in 16 s na de start van de voeding.
+De seriële logger zag deze wekbeurt niet (USB-poort na deep sleep niet opnieuw geopend); waarden uit HA.
 
 HA-deploy 2026-12-13 ~15:15 (op verzoek van Tom, via `ssh tom-haos1` en de HA-API): oude package bewaard
 als `/config/voerautomaat_vis.yaml.bak-20261213-mqtt`; `voerautomaat_vis.yaml` en
