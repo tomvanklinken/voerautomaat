@@ -44,8 +44,10 @@ static constexpr uint32_t PWM_FREQ_HZ = 20000;  // above hearing; DRV8213 allows
 static constexpr uint32_t PWM_MAX = (1u << 10) - 1;
 static constexpr uint32_t WIFI_TIMEOUT_MS = 30000;
 static constexpr uint32_t SNTP_TIMEOUT_MS = 15000;
-// Time for the API to send the last states before the radio goes off (batch_delay is 100 ms).
-static constexpr uint32_t FLUSH_MS = 500;
+// Time for the API to send the last states before the radio goes off. The API batches messages
+// every batch_delay (10 ms in common/feeder.yaml); the shutdown then sends a disconnect and waits
+// for Home Assistant to close the connection.
+static constexpr uint32_t FLUSH_MS = 150;
 static constexpr uint32_t CALIBRATION_RUN_MS = 20000;
 
 // ---------------------------------------------------------------------------------------------
@@ -1140,6 +1142,7 @@ void FeederComponent::loop() {
     case Phase::WIFI_CONNECT:
       if (this->wifi_connected_()) {
         this->wifi_connected_ms_ = millis();
+        ESP_LOGI(TAG, "Wi-Fi up at %" PRIu32 " ms", this->wifi_connected_ms_);
         if (this->need_sntp_ && !this->sntp_running_)
           this->start_sntp_();
         go(Phase::WAIT_API);
@@ -1152,8 +1155,8 @@ void FeederComponent::loop() {
     case Phase::WAIT_API:
       if (this->connected_()) {
         this->api_connected_ms_ = millis();
-        ESP_LOGI(TAG, "Home Assistant connected %.1f s after Wi-Fi",
-                 (this->api_connected_ms_ - this->wifi_connected_ms_) / 1000.0f);
+        ESP_LOGI(TAG, "Home Assistant connected %.1f s after Wi-Fi (at %" PRIu32 " ms)",
+                 (this->api_connected_ms_ - this->wifi_connected_ms_) / 1000.0f, this->api_connected_ms_);
         go(Phase::WAIT_STATES);
       } else if (in_phase > this->ha_connect_timeout_s_ * 1000) {
         ESP_LOGW(TAG, "Home Assistant did not connect within %" PRIu32 " s", this->ha_connect_timeout_s_);
@@ -1170,6 +1173,7 @@ void FeederComponent::loop() {
           this->record_error_("ha_waarde_ontbreekt");
         }
         this->ha_session_ok_ = true;
+        ESP_LOGI(TAG, "HA states in at %" PRIu32 " ms", millis());
         go(Phase::PROCESS);
       }
       break;

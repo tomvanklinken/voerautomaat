@@ -24,9 +24,14 @@ substitutions:
   wifi_during_motor: "true"           # Wi-Fi is up anyway (frost check first); saves a reconnect
   sync_interval: 24h              # check-in without a feed (settings, update, feed-now)
   wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
+  static_ip: 172.31.255.185         # DHCP reservation on the IoT VLAN; fixed so the board skips DHCP
+  gateway: 172.31.255.130         # FortiGate on the IoT VLAN (also the NTP server)
+  subnet: 255.255.255.128
+  wifi_bssid: !secret voerautomaat_wifi_bssid   # preferred AP (house); secret: a BSSID locates the house
 
 packages:
   common: !include common/feeder.yaml
+  ha_dial: !include common/ha_dial.yaml   # the board dials HA itself (docs/boot-time.md)
 
 # Pond only: sunrise-relative schedule entries and the frost check. Location in secrets.yaml.
 feeder:

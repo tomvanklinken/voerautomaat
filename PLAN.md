@@ -226,9 +226,10 @@ IoT-VLAN, dus HA vindt het bord niet vanzelf.
 
 - HA voegt het bord toe op IP (DHCP-reservering op de FortiGate). Tot HA één keer verbonden is,
   blijft het bord na de eerste start 10 minuten wakker, zodat het toevoegen lukt.
-- Na het wekken verbindt HA via zijn eigen reconnect. Hoe lang dat duurt, meet het bord zelf
-  (sensor "Verbindtijd HA"). Is dat te lang, dan is de eerste knop `common/ha_dial.yaml`: daarmee belt
-  het bord HA zelf (ESPHome 2026.10 `outgoing_connection`, TCP 6054). Tom wil een storing liever snel
+- Na het wekken belt het bord HA zelf (`common/ha_dial.yaml`, ESPHome 2026.10
+  `outgoing_connection`, TCP 6054); wachten op HA's eigen reconnect kostte 2–13 s. Met vast IP en
+  voorkeurs-AP is een check-in nu ~1 s wakker (`docs/boot-time.md`, 2026-12-13). Het bord meet de
+  verbindtijd zelf (sensor "Verbindtijd HA"). Tom wil een storing liever snel
   zien en tweakt de verbinding als die traag blijkt (besluit 2026-12-13), dus de kat meldt zich nog
   steeds na elke voeding.
 - Het bord heeft `deep_sleep`, dus HA houdt de laatste waarden van de entiteiten vast terwijl het

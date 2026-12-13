@@ -12,12 +12,13 @@ esphome:
     name: spl.voerautomaat
     # Raise for every release and announce it in input_text.voerautomaat_firmware_versie: the board
     # stays awake at its next check-in and the ESPHome Update Manager installs it (PLAN.md §3.6).
-    version: "2.0.2"
+    version: "2.1.0"
 
 esp32:
   variant: esp32c6
   board: esp32-c6-devkitc-1
   flash_size: 8MB        # ESP32-C6-WROOM-1-N8
+  flash_mode: qio        # quad SPI: the module's flash supports it; halves the app load time
   framework:
     type: esp-idf
     sdkconfig_options:
@@ -26,6 +27,10 @@ esp32:
       CONFIG_RTC_CLK_SRC_EXT_CRYS: y
       # Brownout at ~2.51 V (IDF default, made explicit): the lowest level, see docs/power-budget.md §3.
       CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: y
+      # Fast wake (docs/boot-time.md): after a deep-sleep wake the bootloader loads the app without
+      # hashing the whole image again (it was verified at the cold boot before), and logs only errors.
+      CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP: y
+      CONFIG_BOOTLOADER_LOG_LEVEL_ERROR: y
 
 external_components:
   - source:
@@ -43,12 +48,27 @@ mdns:
   disabled: true
 
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+  # Preferred access point first (substitution wifi_bssid, the radio MAC of the AP, not its ethernet
+  # MAC); any AP with the same SSID is the fallback. fast_connect then remembers the AP of the last
+  # connection, so after a fallback the board stays on that AP until it fails.
+  networks:
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
+      bssid: ${wifi_bssid}
+      priority: 10
+    - ssid: !secret wifi_ssid
+      password: !secret wifi_password
   # Wi-Fi only after feeding, on errors, before a frost-checked feed or for the daily check-in
   # (PLAN.md §3.3).
   enable_on_boot: false
+  # fast_connect reuses the BSSID and channel of the last connection (no scan); the fixed address
+  # skips DHCP. The address is the DHCP reservation of the board (substitution static_ip).
   fast_connect: true
+  manual_ip:
+    static_ip: ${static_ip}
+    gateway: ${gateway}
+    subnet: ${subnet}
+    dns1: ${gateway}
   reboot_timeout: 0s
   power_save_mode: light
   # TX power cap. Module datasheet table 6-4: TX peak 382 mA at 20.5 dBm (802.11b), 316 mA at
@@ -66,6 +86,9 @@ api:
     key: !secret voerautomaat_api_encryption_key
   homeassistant_states: true
   homeassistant_services: true
+  # Send state changes after 10 ms instead of 100 ms, so the report is out before the board sleeps
+  # (FLUSH_MS in feeder.cpp).
+  batch_delay: 10ms
   # Deep sleep: never reboot because no client is connected.
   reboot_timeout: 0s
 

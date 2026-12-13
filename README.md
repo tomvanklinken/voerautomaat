@@ -121,7 +121,8 @@ Secrets sinds de native API (zie `secrets.yaml.example`), met het voorvoegsel `v
 de Device Builder één `secrets.yaml` deelt met andere apparaten: `voerautomaat_api_encryption_key`
 (`openssl rand -base64 32`), `voerautomaat_ota_password`, `voerautomaat_ntp_server`,
 `voerautomaat_latitude` en `voerautomaat_longitude` (alleen vis, voor zonsopgang) en
-`voerautomaat_ha_host` (alleen met `common/ha_dial.yaml`). `mqtt_*` vervalt.
+`voerautomaat_ha_host` (HA op het IoT-VLAN, voor `common/ha_dial.yaml`) en `voerautomaat_wifi_bssid`
+(het voorkeurs-AP). `mqtt_*` vervalt.
 
 Belangrijkste instellingen (substitutions in `kat.yaml` / `vis.yaml`, later aan te passen via de
 config-helper in HA zonder te flashen):
@@ -151,7 +152,9 @@ Schema-formaat (HA `input_text`): `07:00,2;12:30,1` (tijd,porties), `09:00,1,/2`
 Stappen voor Tom; niets hiervan is al gedaan.
 
 1. FortiGate: DHCP-reservering voor het bord (vis: MAC 84:c7:bb:2d:ae:74) en een policy HA → IoT
-   TCP 6053 (API) en 3232 (OTA). Alleen met `common/ha_dial.yaml`: IoT → HA TCP 6054.
+   TCP 6053 (API) en 3232 (OTA). Het bord belt HA zelf op TCP 6054 (`common/ha_dial.yaml`); HA zit
+   op hetzelfde VLAN, dus daar is geen regel voor nodig. Het IP van de reservering staat ook vast in
+   de firmware (`static_ip`), zie `docs/boot-time.md`.
 2. `secrets.yaml` aanvullen (zie hierboven), ook in `/config/esphome/secrets.yaml` van de Device
    Builder; daar staan ook de secrets van je andere apparaten, dus aanvullen, niet overschrijven.
 3. Oude MQTT-apparaat "Voerautomaat vis" in HA verwijderen vóór het eerste verbinden, anders krijgen
