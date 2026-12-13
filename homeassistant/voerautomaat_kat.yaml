@@ -3,7 +3,9 @@
 # and voerautomaat_algemeen.yaml to /config/packages/. Not deployed yet.
 #
 # The board is its own ESPHome device (Settings > Devices > ESPHome, added by IP) and creates its
-# entities itself (sensor.voerautomaat_kat_...). It reads the helpers below whenever it checks in:
+# entities itself (sensor.voerautomaat_kat_...). HA puts the device's area in front of those ids
+# (the vis got sensor.achtertuin_voerautomaat_vis_...): check them after adding the kat and adjust
+# the sensor.voerautomaat_kat_* references below. It reads the helpers below whenever it checks in:
 # after a feed and at least every 24 h, or when its button is pressed. A change made while it sleeps is applied at
 # the next check-in; "Voerautomaat Kat instellingen toegepast" shows whether that happened.
 # While it is awake (stay-awake helper on) every change is applied at once.

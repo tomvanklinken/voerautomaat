@@ -3,7 +3,8 @@
 # and voerautomaat_algemeen.yaml to /config/packages/. Not deployed yet.
 #
 # The board is its own ESPHome device (Settings > Devices > ESPHome, added by IP) and creates its
-# entities itself (sensor.voerautomaat_vis_...). It reads the helpers below whenever it checks in:
+# entities itself. HA puts the device's area in front of their ids: the vis is in "Achtertuin", so
+# they are sensor.achtertuin_voerautomaat_vis_... (seen 2026-12-13). It reads the helpers below whenever it checks in:
 # after a feed and at least every 24 h (the vis has no button). A change made while it sleeps is applied at
 # the next check-in; "Voerautomaat Vis instellingen toegepast" shows whether that happened.
 # While it is awake (stay-awake helper on) every change is applied at once.
@@ -82,7 +83,7 @@ automation:
     alias: Voerautomaat Vis fout melden
     triggers:
       - trigger: state
-        entity_id: sensor.voerautomaat_vis_fout
+        entity_id: sensor.achtertuin_voerautomaat_vis_fout
     conditions:
       - condition: template
         value_template: "{{ trigger.to_state.state not in ['geen', 'unknown', 'unavailable', ''] }}"
@@ -93,16 +94,16 @@ automation:
           title: Voerautomaat Vis
           message: >-
             Fout: {{ trigger.to_state.state }} (laatste voeding
-            {{ states('sensor.voerautomaat_vis_laatste_voeding') }},
-            resultaat {{ states('sensor.voerautomaat_vis_resultaat_laatste_voeding') }})
+            {{ states('sensor.achtertuin_voerautomaat_vis_laatste_voeding') }},
+            resultaat {{ states('sensor.achtertuin_voerautomaat_vis_resultaat_laatste_voeding') }})
   - id: voerautomaat_vis_missed_check_in
     alias: Voerautomaat Vis gemist contact
     # The board checks in at least every 24 h; 26 h leaves room for a slow connection.
     triggers:
       - trigger: template
         value_template: >-
-          {{ as_datetime(states('sensor.voerautomaat_vis_laatste_sync')) is not none and
-             now() - as_datetime(states('sensor.voerautomaat_vis_laatste_sync')) > timedelta(hours=26) }}
+          {{ as_datetime(states('sensor.achtertuin_voerautomaat_vis_laatste_sync')) is not none and
+             now() - as_datetime(states('sensor.achtertuin_voerautomaat_vis_laatste_sync')) > timedelta(hours=26) }}
     actions:
       - action: persistent_notification.create
         data:
@@ -110,7 +111,7 @@ automation:
           title: Voerautomaat Vis
           message: >-
             Al meer dan 26 uur geen contact (laatste sync
-            {{ states('sensor.voerautomaat_vis_laatste_sync') }}). Batterij leeg, wifi weg of
+            {{ states('sensor.achtertuin_voerautomaat_vis_laatste_sync') }}). Batterij leeg, wifi weg of
             geen geldige klok na een batterijwissel?
   - id: voerautomaat_vis_settings_not_applied
     alias: Voerautomaat Vis instellingen niet toegepast
@@ -126,8 +127,8 @@ automation:
           title: Voerautomaat Vis
           message: >-
             Instellingen al 26 uur niet toegepast. Toegepast schema:
-            {{ states('sensor.voerautomaat_vis_schema_toegepast') }}; fout:
-            {{ states('sensor.voerautomaat_vis_fout') }}.
+            {{ states('sensor.achtertuin_voerautomaat_vis_schema_toegepast') }}; fout:
+            {{ states('sensor.achtertuin_voerautomaat_vis_fout') }}.
 
 template:
   - sensor:
@@ -138,9 +139,9 @@ template:
         # not sent to the board, so it counts as applied.
         state: >-
           {%- set pairs = [
-               ('input_text.voerautomaat_vis_schema', 'sensor.voerautomaat_vis_schema_toegepast'),
-               ('input_text.voerautomaat_vis_config', 'sensor.voerautomaat_vis_config_toegepast'),
-               ('input_text.voerautomaat_vis_pauze_tot', 'sensor.voerautomaat_vis_pauze_toegepast')] -%}
+               ('input_text.voerautomaat_vis_schema', 'sensor.achtertuin_voerautomaat_vis_schema_toegepast'),
+               ('input_text.voerautomaat_vis_config', 'sensor.achtertuin_voerautomaat_vis_config_toegepast'),
+               ('input_text.voerautomaat_vis_pauze_tot', 'sensor.achtertuin_voerautomaat_vis_pauze_toegepast')] -%}
           {%- set ns = namespace(ok=true) -%}
           {%- for helper, applied in pairs -%}
             {%- set want = states(helper) -%}

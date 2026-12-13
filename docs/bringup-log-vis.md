@@ -182,14 +182,20 @@ draaien alleen na akkoord van Tom.
 
 | Stap | Verwacht | Gemeten | Resultaat |
 |---|---|---|---|
-| Eigen ESPHome-apparaat in HA, toegevoegd op IP | entiteiten `sensor.voerautomaat_vis_...` zonder `_2` | | open |
+| Eigen ESPHome-apparaat in HA, toegevoegd op IP | entiteiten `sensor.voerautomaat_vis_...` zonder `_2` | 15:10 toegevoegd door Tom; ids zijn `sensor.achtertuin_voerautomaat_vis_...` (V24), geen `_2`; projectversie 2.0.0, klokbron kristal, batterij 5,99 V | pass |
 | Schema wijzigen terwijl het bord slaapt | "instellingen toegepast" `nee`, na de volgende check-in `ja` | | open |
 | Voer nu = 2 | precies 2 porties, één keer; teller terug op 0; ook na een RST tijdens de motor niet opnieuw | | open |
 | Wakker blijven aan / "Ga slapen" | blijft wakker (max. 30 min) / slaapt meteen, schakelaar uit | | open |
 | Nieuwe projectversie aangekondigd | Update Manager flasht bij de volgende check-in, zonder handmatige timing | | open |
-| `sunrise+15,1,/3` | "Volgende voeding" = zonsopgang + 15 min op een dag met dagnummer deelbaar door 3 (eerste: 2026-12-15 ≈ 09:00) | | open |
+| `sunrise+15,1,/3` | "Volgende voeding" = zonsopgang + 15 min op een dag met dagnummer deelbaar door 3 (eerste: 2026-12-15 ≈ 09:00) | 2026-12-15 07:54:33 UTC (08:54 lokaal); HA `sun.sun`: zonsopgang 14-12 07:37:56 UTC, de 15e ~1,5 min later | pass |
 | Bodemtemperatuur-template op −1 (gesimuleerd) | geplande voeding overgeslagen, resultaat `overgeslagen_vorst (-1.0 C)` | | open |
-| Wektijd per check-in in de log | `Sleeping … awake x s` en sensor "Wektijd vorige keer"; ≥ 10 check-ins, ook "Verbindtijd HA" | | open |
+| Wektijd per check-in in de log | `Sleeping … awake x s` en sensor "Wektijd vorige keer"; ≥ 10 check-ins, ook "Verbindtijd HA" | eerste start: wifi 15:09:31, SNTP ok 15:09:35, HA 41 s na wifi (incl. handmatig toevoegen, niet representatief), `Sleeping 86399 s (sync), awake 50.9 s` | loopt (1/10) |
+
+Flash 2026-12-13 15:05: oude firmware en de volledige flash (8 MB, met NVS) bewaard in
+`firmware/.esphome/backup/vis-20981ad/` (lokaal, gitignored; bevat secrets). Nieuwe firmware via USB,
+config hash 0x4c9bff28. Het bord bleef na het flashen in de ROM-bootloader (reset over USB hielp niet);
+na RST door Tom startte de app. Eerste check-in zonder packages in HA: alle helpers gemeld als
+ontbrekend (`ha_waarde_ontbreekt`), zoals verwacht.
 
 ## Wijzigingen in `firmware/vis.yaml`
 
@@ -234,4 +240,5 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V21 | 2026-12-13 | ESPHome Update Manager (KriVaTri, v1.11.10) gelezen: maakt geen entiteiten, start een upload als de connectivity-sensor van het apparaat aan gaat (5 s debounce), compileert in de Device Builder en uploadt naar het IP uit de config-entry; probeert niet opnieuw als het apparaat slaapt voor de upload begint en drukt nooit zelf op een slaapknop. Het voorbeeld in zijn README houdt het apparaat 120 s wakker per wekbeurt: te duur op batterijen | Bord blijft alleen wakker als `input_text.voerautomaat_firmware_versie` nieuwer is dan de eigen versie (max. 15 min, twee wekbeurten per versie, dan fout `update_mislukt`). Op de hardware testen |
 | V22 | 2026-12-13 | ESPHome 2026.10 kan zelf naar HA bellen (`api: outgoing_connection`, TCP 6054); dat HA daarop luistert staat niet in de HA-docs. Zonder mDNS hangt de verbindtijd anders af van HA's reconnect-back-off | Optioneel `common/ha_dial.yaml`. Eerst meten zonder ("Verbindtijd HA"), dan eventueel aanzetten (Toms keuze: verbinding tweaken als hij traag blijkt) |
 | V23 | 2026-12-13 | Beveiligingsmelding ESPHome/HA december 2026: ESPHome ≥ 2026.11.3, HA ≥ 2026.12.2. HA draait 2026.12.2, de Device Builder 2026.11.3; lokaal staat 2026.10.1 | Releases bouwen via de Device Builder (zo doet de Update Manager het ook); de lokale build is alleen een controle. `min_version` blijft 2026.10.0 tot lokaal is bijgewerkt |
+| V24 | 2026-12-13 | HA zet het gebied van het apparaat voor de entity-ids: `sensor.achtertuin_voerautomaat_vis_fout` in plaats van `sensor.voerautomaat_vis_fout` (de friendly names hebben het gebied niet). Het package verwees naar de ids zonder gebied | `homeassistant/voerautomaat_vis.yaml` aangepast; bij de kat de ids na het toevoegen nalopen. Helpers en template-sensoren uit packages krijgen geen gebied |
 | — | 2026-12-13 | Status oudere bevindingen in de native-API-versie: V5 (SNTP direct na wifi) en V12 (`batterij_laag` bij VBAT in rust onder `low_cell_mv`) ingebouwd; V13: geen voeding en geen voeropdracht zonder geldige klok; V7 vervalt (geen MQTT); V15: de knop voert alleen nog met een geldige klok | Op de hardware nalopen bij de test hierboven |
