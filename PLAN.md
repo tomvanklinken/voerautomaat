@@ -349,7 +349,9 @@ wifi-RSSI, wekreden, heartbeat, verbonden, wektijd vorige keer, verbindtijd HA, 
 ### 3.6 Firmware-updates (ESPHome Update Manager)
 
 1. `esphome: project: version` in `firmware/common/feeder.yaml` ophogen.
-2. Firmware naar de ESPHome Device Builder in HA kopiëren (`/config/esphome`).
+2. Firmware naar de ESPHome Device Builder in HA kopiëren: `firmware/deploy-device-builder.sh`
+   (zet `vis.yaml` neer als `/config/esphome/voerautomaat-vis.yaml`, zonder secrets; de Device
+   Builder heeft eigen `voerautomaat_…`-secrets in zijn gedeelde `secrets.yaml`).
 3. Nieuwe versie in `input_text.voerautomaat_firmware_versie` zetten.
 4. Bij zijn volgende check-in ziet het bord een nieuwere versie dan de eigen en blijft het wakker
    (max. 15 min). De ESPHome Update Manager (HACS, KriVaTri, auto-update met scope "project")
@@ -361,6 +363,11 @@ wifi-RSSI, wekreden, heartbeat, verbonden, wektijd vorige keer, verbindtijd HA, 
 De Update Manager drukt nooit zelf op "Ga slapen" en probeert niet opnieuw als het bord slaapt
 voordat de upload begint; daarom houdt het bord zelf de wachttijd bij. Builds komen uit de Device
 Builder (ESPHome 2026.11.3, zie de beveiligingsmelding van december 2026).
+
+Getest op 2026-12-13 (2.0.0 → 2.0.1): van "Verbonden" tot de nieuwe versie 2 min 41 s, waarvan
+2 min compileren en 7 s uploaden; de upload werkt zonder mDNS. Een OTA wist de RTC-tellers
+(Heartbeat, Wektijd vorige keer), niet de NVS. De Update Manager stopt tijdens een update de
+Studio Code Server-app en start hem daarna weer.
 
 ### 3.7 Opbouw en tests
 
