@@ -814,17 +814,21 @@ void FeederComponent::ha_action_(const char *service, const std::string &entity_
   const std::string service_str = service;
   const std::string entity_key = "entity_id";
   api::HomeassistantActionRequest req;
-  req.service = StringRef(service_str);
+  // ESPHome 2026.10 uses StringRef for these fields, 2026.11 ProgmemStringRef (explicit constructor
+  // from StringRef): converting through the field's own type compiles with both.
+  using ServiceRef = decltype(req.service);
+  using MapRef = decltype(api::HomeassistantServiceMap::key);
+  req.service = ServiceRef(StringRef(service_str));
   req.data.init(key != nullptr ? 2 : 1);
   api::HomeassistantServiceMap entity;
-  entity.key = StringRef(entity_key);
-  entity.value = StringRef(entity_id);
+  entity.key = MapRef(StringRef(entity_key));
+  entity.value = MapRef(StringRef(entity_id));
   req.data.push_back(entity);
   const std::string key_str = key != nullptr ? key : "";
   if (key != nullptr) {
     api::HomeassistantServiceMap kv;
-    kv.key = StringRef(key_str);
-    kv.value = StringRef(value);
+    kv.key = MapRef(StringRef(key_str));
+    kv.value = MapRef(StringRef(value));
     req.data.push_back(kv);
   }
   api::global_api_server->send_homeassistant_action(req);
