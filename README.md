@@ -29,8 +29,8 @@ kattenbord op 3 cellen. De controles bij aankomst staan in [docs/bringup.md](doc
 |---|---|
 | `hardware/` | KiCad-project (`voerautomaat.kicad_sch`, `voerautomaat.kicad_pcb`), `scripts/` (schema, footprints, bord, routering, controle, BOM, productiebestanden), `bom.csv`, `lib/`, `fab/` (bestanden voor JLCPCB) |
 | `firmware/` | ESPHome: `kat.yaml`, `vis.yaml`, `common/feeder.yaml`, component `components/feeder/`, host-tests in `tests/` |
-| `homeassistant/voerautomaat_vis.yaml` | HA-package vis (in gebruik): schema en voeding klaarzetten (retained), schema aangekomen, meldingen bij fout en gemist contact |
-| `homeassistant/voerautomaat_kat.yaml` | HA-package kat (nog niet in gebruik): ook config, pauze, OTA-modus, meetrun en OTA |
+| `homeassistant/voerautomaat_vis.yaml`, `_kat.yaml` | HA-package per automaat (native API, nog niet in gebruik): helpers voor schema, config, pauze, voer nu en wakker blijven; instellingen toegepast; meldingen bij fout, gemist contact en niet toegepaste instellingen |
+| `homeassistant/voerautomaat_algemeen.yaml` | gedeelde helper `input_text.voerautomaat_firmware_versie` voor updates via de ESPHome Update Manager |
 | `docs/` | `schematic.pdf`, `pin-check.md`, `footprint-check.md`, `datasheet-notes.md`, `power-budget.md`, `bringup.md`, `renders/` (3D-renders en een plot per koperlaag) |
 
 ## Connectoren
@@ -117,8 +117,12 @@ esphome compile kat.yaml
 esphome run kat.yaml                   # eerste keer via USB-C
 ```
 
-Belangrijkste instellingen (substitutions in `kat.yaml` / `vis.yaml`, later aan te passen via het
-retained `config`-topic zonder te flashen):
+Nieuwe secrets sinds de native API (zie `secrets.yaml.example`): `api_encryption_key`
+(`openssl rand -base64 32`), `latitude` en `longitude` (alleen vis, voor zonsopgang) en `ha_host`
+(alleen met `common/ha_dial.yaml`). `mqtt_*` vervalt.
+
+Belangrijkste instellingen (substitutions in `kat.yaml` / `vis.yaml`, later aan te passen via de
+config-helper in HA zonder te flashen):
 
 | Instelling | Kat | Vis | Betekenis |
 |---|---|---|---|
@@ -129,16 +133,38 @@ retained `config`-topic zonder te flashen):
 | `stop_on_leave` | false | false | omwenteling eindigt bij binnenkomen (false) of verlaten (true) van de spleet/schakelaar |
 | `run_on_ms` | 0 | 0 | doordraaien na de laatste flank |
 | `sensor_blank_ms` | 300 | 500 | sensor negeren na de start |
-| `stall_ma` | 800 | 250 | vastloopdrempel |
+| `stall_ma` | 800 | 175 | vastloopdrempel |
 | `gain` | low | mid | meetbereik driver: low 1,49 A, mid 291 mA, high 62 mA vol |
 | `current_limit` | true | true | stroomregeling van de driver aan (ITRIP = bovenkant meetbereik); `false` als de aanloopstroom boven het gekozen bereik ligt |
 | `wifi_output_power` | 17dB | 17dB | maximaal zendvermogen; stroom bij deze stand nog te meten |
+| `wifi_during_motor` | false | true | wifi aan laten tijdens het voeren (vis is al verbonden voor de vorstcheck) |
+| `default_schedule` | `07:00,2;12:30,1;18:00,2;22:30,1` | `sunrise+15,1,/3` | schema tot HA er een stuurt |
 
 Schema-formaat (HA `input_text`): `07:00,2;12:30,1` (tijd,porties), `09:00,1,/2` (elke 2 dagen),
-`09:00,1,1356` (ISO-weekdagen). Maximaal 8 regels.
+`09:00,1,1356` (ISO-weekdagen), `sunrise+15,1,/3` en `sunset-30,2` (zon op/onder ± minuten, max.
+180). Maximaal 8 regels. Zie PLAN.md §3.2 voor alle helpers en §3.6 voor firmware-updates.
+
+### In gebruik nemen met HA (native API)
+
+Stappen voor Tom; niets hiervan is al gedaan.
+
+1. FortiGate: DHCP-reservering voor het bord (vis: MAC 84:c7:bb:2d:ae:74) en een policy HA → IoT
+   TCP 6053 (API) en 3232 (OTA). Alleen met `common/ha_dial.yaml`: IoT → HA TCP 6054.
+2. `secrets.yaml` aanvullen (zie hierboven), ook in `/config/esphome/secrets.yaml` van de Device
+   Builder; daar staan ook de secrets van je andere apparaten, dus aanvullen, niet overschrijven.
+3. Oude MQTT-apparaat "Voerautomaat vis" in HA verwijderen vóór het eerste verbinden, anders krijgen
+   de nieuwe entiteiten een `_2`-achtervoegsel. Oude package (MQTT-versie) vervangen door de drie
+   nieuwe packages; template-sensor `sensor.voerautomaat_vis_bodemtemperatuur` maken (zie de kop
+   van `voerautomaat_vis.yaml`).
+4. Flashen via USB. Het bord blijft 10 minuten wakker: in HA ESPHome toevoegen op IP met de API-key,
+   daarna in de opties van het apparaat "acties uitvoeren" toestaan.
+5. Firmware (`firmware/` met `common/` en `components/`) naar `/config/esphome/` kopiëren en in de
+   Update Manager auto-update met scope "project" aanzetten.
 
 Bekend gedrag: na een batterijwissel kent het bord de tijd niet. Zonder wifi voert het dan niet
-(alleen de knop geeft 1 portie) en probeert het opnieuw na 1, 5 en 30 minuten en daarna elk uur.
+en probeert het opnieuw na 1, 5 en 30 minuten en daarna elk uur. Opdrachten (voer nu) wachten tot
+de klok geldig is.
+
 
 ## Te meten aan de visautomaat (vóór de waarden vastliggen)
 

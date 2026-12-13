@@ -18,7 +18,7 @@ hieronder verwerkt.
 | E4 | Rotatie verifiëren | Universele sensoringang (DRIVE / SIGNAL / COM): microswitch (kat), IR-spleetsensor met 1 spleet per omwenteling (vis) of hall; omwentelingen per portie, stopflank en nalooptijd instelbaar |
 | E5 | Extra voeren | Knop-ingang die het bord uit deep sleep wekt |
 | E6 | Vastloper herkennen | Motorstroom meten via de driver (IPROPI) op een ADC-pin |
-| E7 | Schema en terugmelding via HA | Schema staat lokaal op het bord, HA duwt het als retained MQTT-bericht |
+| E7 | Schema en terugmelding via HA | Schema staat lokaal op het bord (NVS), HA zet het in een helper en het bord haalt het op bij de volgende check-in (§3.2) |
 | E8 | Klok ≤ 1 min/dag afwijking | 32,768 kHz-kristal op de ESP, SNTP bij elke dagelijkse sync |
 | E9 | Kat: meerdere voedingen per dag; vis: dagen overslaan | Schema met tijd, porties en dagpatroon (weekdagen of elke N dagen) |
 | E10 | Voeren werkt zonder wifi | Voerbeslissing lokaal; wifi alleen voor sync en terugmelding |
@@ -217,66 +217,94 @@ Pinnummering, elektrische pinout en firmware zijn ongewijzigd ten opzichte van d
 
 ## 3. Firmware
 
-### 3.1 Communicatie: MQTT in plaats van de native API
+### 3.1 Communicatie: native API (sinds 2026-12-13, was MQTT)
 
-Reden: je IoT-VLAN. Volgens je eigen HA-notities bereikt mDNS uit dat VLAN HA niet. Met de native API
-moet HA de slapende ESP zelf vinden en opnieuw verbinden; zonder mDNS kan dat tot een minuut duren,
-en al die tijd staat de radio aan. Met MQTT belt het bord zelf uit naar Mosquitto (draait al op HA),
-krijgt direct de retained berichten en is na ~4 s weer in slaap.
+Elke automaat is een eigen ESPHome-apparaat in HA, met de native API (versleuteld, `api_encryption_key`
+uit `secrets.yaml`). Tot 2026-12-13 was dat MQTT; Tom vond dat net niet lekker werken en OTA via
+`http_request` onhandig. De oude reden voor MQTT blijft wel gelden: mDNS komt niet over het
+IoT-VLAN, dus HA vindt het bord niet vanzelf.
 
-- MQTT discovery maakt de entiteiten in HA aan. Birth/will uit, zodat entiteiten niet op
-  `unavailable` springen bij elke slaap; een heartbeat-sensor met `expire_after: 26h` bewaakt of het
-  bord nog leeft.
-- Klok: SNTP bij de dagelijkse sync, tegen de FortiGate (default gateway van het IoT-VLAN). Adres
-  van NTP-server en broker komen uit `secrets.yaml`.
+- HA voegt het bord toe op IP (DHCP-reservering op de FortiGate). Tot HA één keer verbonden is,
+  blijft het bord na de eerste start 10 minuten wakker, zodat het toevoegen lukt.
+- Na het wekken verbindt HA via zijn eigen reconnect. Hoe lang dat duurt, meet het bord zelf
+  (sensor "Verbindtijd HA"). Is dat te lang, dan is de eerste knop `common/ha_dial.yaml`: daarmee belt
+  het bord HA zelf (ESPHome 2026.10 `outgoing_connection`, TCP 6054). Tom wil een storing liever snel
+  zien en tweakt de verbinding als die traag blijkt (besluit 2026-12-13), dus de kat meldt zich nog
+  steeds na elke voeding.
+- Het bord heeft `deep_sleep`, dus HA houdt de laatste waarden van de entiteiten vast terwijl het
+  slaapt. De sensor "Verbonden" (`binary_sensor: status`) laat zien of er nu verbinding is.
+- Klok: SNTP tegen de FortiGate (172.31.255.130) direct na wifi, los van HA (V5). HA's tijd
+  (`time: homeassistant`) is de terugval.
+- Batterij: de wektijd van de vorige wekbeurt (boot tot slaap) staat in de sensor "Wektijd vorige
+  keer" en in de log ("Sleeping … awake x s").
 
-### 3.2 Klaargezette wijzigingen (retained)
+### 3.2 Instellingen en opdrachten via HA-helpers
 
-Alles wat het bord moet weten of doen, zet HA klaar als retained bericht. Het bord haalt het op bij
-de eerstvolgende wifi-sessie (na een voeding of uiterlijk binnen 24 uur) en bevestigt via zijn
-eigen state-topics.
+Wat het bord moet weten, staat in helpers in HA (packages in `homeassistant/`). Het bord abonneert
+zich bij elke check-in op die helpers (`homeassistant_states`) en zet zelf de voer-nu-teller en de
+wakker-blijven-schakelaar terug (`homeassistant_services`; in HA per apparaat "acties uitvoeren"
+toestaan). Op het bord zelf is niets in te stellen; het heeft alleen de knoppen "Ga slapen" en
+"Meetrun".
 
-| Topic (onder `voerautomaat/<naam>/set/`) | Inhoud | Soort |
-|------|--------|-------|
-| `schedule` | voerschema, zie hieronder | blijvend |
-| `config` | JSON met instelwaarden: PWM, flanken per portie, time-out, stall-drempel, max. porties per dag | blijvend |
-| `pause_until` | datum/tijd, bv. vakantie | blijvend |
-| `feed_now` | aantal extra porties | eenmalig |
-| `calibrate` | meetrun, zie §3.4 | eenmalig |
-| `ota` | JSON met firmware-URL en md5 | eenmalig |
-| `ota_mode` | ON: wakker blijven voor handmatige OTA | blijvend tot OFF |
+| Helper (`<naam>` = kat of vis) | Inhoud | Gedrag |
+|---|---|---|
+| `input_text.voerautomaat_<naam>_schema` | voerschema, zie hieronder | opgeslagen in NVS |
+| `input_text.voerautomaat_<naam>_config` | JSON met afwijkingen van de firmware-standaard, `{}` = standaard | opgeslagen in NVS |
+| `input_text.voerautomaat_<naam>_pauze_tot` | `YYYY-MM-DD HH:MM` of `0` | opgeslagen in NVS |
+| `input_number.voerautomaat_<naam>_voer_nu` | 0–4 porties, eenmalig | automation maakt er `N@id` van in `input_text.voerautomaat_<naam>_voeropdracht` |
+| `input_boolean.voerautomaat_<naam>_wakker_blijven` | wakker blijven | max. 30 min, daarna zet het bord hem zelf uit |
+| `input_text.voerautomaat_firmware_versie` | nieuwste projectversie (gedeeld) | zie §3.6 |
+| `sensor.voerautomaat_vis_bodemtemperatuur` | template-sensor die Tom in de UI maakt (alleen vis) | vorstcheck |
 
-- Blijvende waarden slaat het bord op in NVS en meldt het terug met een checksum, zodat HA kan
-  tonen of de wijziging is aangekomen.
-- Eenmalige opdrachten wist het bord zelf (leeg retained bericht) vóór het uitvoeren, zodat een
-  crash halverwege geen herhaling geeft.
-- Niet slapen voordat alles binnen is: het bord publiceert na het subscriben een markering op een
-  eigen topic en wacht tot die terugkomt. Geen vaste wachttijd.
-- Firmware-update: het bord haalt de binary zelf op (ESPHome `ota: platform: http_request`), alleen
-  als de md5 afwijkt van de draaiende firmware en de batterijspanning onder last hoog genoeg is.
-  Daarna meldt het de nieuwe versie. Let op: de binary bevat wifi- en MQTT-wachtwoord, dus host hem
-  op een plek die alleen vanuit het IoT-VLAN bereikbaar is, niet op `/local/` van HA zonder
-  nadenken. De URL staat in het retained bericht, niet in de firmware.
-- Lang indrukken van de knop houdt het bord 5 minuten wakker (zelfde als `ota_mode`).
+- **Toegepast-status:** het bord meldt per instelling de exacte tekst die het heeft opgeslagen
+  ("Schema toegepast", "Config toegepast", "Pauze toegepast"). De template-sensor
+  `sensor.voerautomaat_<naam>_instellingen_toegepast` vergelijkt die met de helpers: `nee` zolang
+  een wijziging nog niet is opgehaald (of afgekeurd: dan staat de reden in "Fout"), `ja` na de
+  eerstvolgende check-in. Tekst vergelijken, geen checksum: de CRC-template uit de MQTT-versie
+  vergeleek met een entity die niet bestond (zie bring-up-log).
+- **Lege of ontbrekende waarde** (HA herstart, helper weg): het bord houdt wat het had. Een schema
+  wordt nooit gewist.
+- **Voer nu, hooguit één keer:** het bord slaat de id van de opdracht in NVS op (commit) vóórdat de
+  motor draait en zet daarna de teller op 0. Een reset, wifi-uitval of HA-herstart kan een opdracht
+  dus hooguit laten vallen, nooit herhalen. Zonder geldige klok wacht de opdracht. Is het bord
+  wakker (wakker blijven aan), dan voert het meteen; anders bij de volgende check-in.
+- **Dagmaximum:** het bord reserveert de porties van vandaag in NVS vóór de motor draait; een
+  mislukte portie geeft de rest van de reservering terug. Zo geldt het maximum ook over resets
+  heen. Zonder geldige klok voert het bord niet (V13).
+- **Vorst (vis):** vóór een geplande voeding verbindt de vis eerst met HA en leest de
+  bodemtemperatuur. Onder 0 °C slaat hij de voeding over (resultaat
+  `overgeslagen_vorst (x C)`); zonder waarde voert hij wel en meldt `geen_temperatuur` (besluit Tom).
+  Geen wifi of geen HA: voeren.
+- **Wakker blijven:** het bord ziet de schakelaar bij de eerstvolgende check-in en blijft dan
+  wakker tot hij uit gaat, "Ga slapen" wordt ingedrukt of 30 minuten om zijn. Tijdens het wakker
+  zijn past het elke wijziging van een helper direct toe.
 
-Het schema staat in HA als `input_text` (max. 255 tekens); een automation publiceert het retained
-bij elke wijziging.
+Het schema:
 
 ```
 kat:  07:00,2;12:30,1;18:00,2;22:30,1        tijd,porties
-vis:  09:00,1,/2                             elke 2 dagen
+vis:  sunrise+15,1,/3                        zonsopgang + 15 min, elke 3 dagen (winter)
 vis:  09:00,1,1356                           ma, wo, vr, za (ISO-weekdagen)
+      sunset-30,2                            zonsondergang − 30 min
 ```
 
-Maximaal 8 regels.
+Maximaal 8 regels; afwijking van zon op/onder maximaal ±180 min. Zonsopgang en -ondergang rekent
+het bord zelf uit (zonsopgangsvergelijking, −0,833°), met de locatie uit `secrets.yaml` (alleen
+`vis.yaml`). Controle: binnen 2 min van gepubliceerde tabellen (Londen, Amsterdam) en van HA's
+`sun.sun`; op poolnacht en middernachtzon geen voeding. "Elke 3 dagen" telt op het lokale
+dagnummer (dagen sinds 1970 deelbaar door 3), net als `/2`.
 
 ### 3.3 Wekcyclus
 
 1. Wek door timer of knop. Wifi staat uit (`enable_on_boot: false`).
-2. Timer en voeding gepland, of knop: voersequentie draaien.
-3. Wifi aan als er gevoerd is, als er een fout is, of als de laatste sync > 24 uur geleden is.
-   Publiceren, retained berichten ophalen, bij dagelijkse sync ook SNTP.
-4. Volgende wektijd = eerste van (volgende voeding, volgende sync). Deep sleep.
+2. Geplande voeding of knop: `last_done` en de dagreservering opslaan, dan voeren. De vis verbindt
+   eerst voor de vorstcheck (§3.2).
+3. Wifi aan als er gevoerd is, als er een fout is, of als de laatste check-in > 24 uur geleden is.
+   SNTP direct na wifi; wachten op HA (max. 60 s) en zijn helperwaarden (max. 5 s); instellingen
+   toepassen, voer-nu uitvoeren, status melden.
+4. Wakker blijven als daar een reden voor is (schakelaar, firmware-update, eerste start, lopende
+   OTA), anders: volgende wektijd = eerste van (volgende voeding, volgende check-in). Deep sleep.
+   Lukte de check-in niet, dan opnieuw over een uur in plaats van over 24 uur.
 
 Geen geldige klok (batterijen gewisseld) en geen wifi: opnieuw proberen met oplopende pauzes
 (1, 5, 30 min, dan elk uur), niet voeren. Dit staat als bekend gedrag in de README.
@@ -297,8 +325,8 @@ steeds op dezelfde plek.
 - Per apparaat instelbaar: sensortype (`switch` / `ir_pair` / `hall`), COM-polariteit, flanken per
   portie, stopflank, nalooptijd, blanking, ontdendertijd, PWM, time-out, stall-drempel, wel/niet
   achteruit, actief niveau, of een tijdgestuurde portie zonder sensor. Standaardwaarden via
-  substitutions, daarna bij te stellen via het retained `config`-topic zonder opnieuw te flashen.
-- **Meetrun (`calibrate`):** de motorgegevens van beide automaten zijn nog onbekend en worden met
+  substitutions, daarna bij te stellen via de config-helper zonder opnieuw te flashen.
+- **Meetrun (knop "Meetrun", 20 s):** de motorgegevens van beide automaten zijn nog onbekend en worden met
   het bord zelf gemeten. De run laat de motor een ingestelde tijd draaien en meldt gemiddelde en
   piekstroom, aanloopstroom, batterijdip, de ruwe SIGNAL-niveaus (min/max in mV), het aantal
   flanken, de flanksnelheid en de tijden van de flanken. Blokkeerstroom: zelfde
@@ -314,15 +342,35 @@ steeds op dezelfde plek.
 
 Laatste voeding (tijdstip, porties, resultaat), teller porties (total_increasing), foutstatus,
 batterijspanning in rust en onder last, gemiddelde en piekstroom van de motor, looptijd per portie,
-volgende geplande voeding, actief schema + checksum, wifi-RSSI, wekreden, heartbeat.
+volgende geplande voeding, actief schema, toegepaste schema/config/pauze, laatste voeropdracht,
+wifi-RSSI, wekreden, heartbeat, verbonden, wektijd vorige keer, verbindtijd HA, "wakker voor"
+(reden om wakker te blijven), projectversie. Knoppen: "Ga slapen", "Meetrun".
 
-### 3.6 Opbouw en tests
+### 3.6 Firmware-updates (ESPHome Update Manager)
+
+1. `esphome: project: version` in `firmware/common/feeder.yaml` ophogen.
+2. Firmware naar de ESPHome Device Builder in HA kopiëren (`/config/esphome`).
+3. Nieuwe versie in `input_text.voerautomaat_firmware_versie` zetten.
+4. Bij zijn volgende check-in ziet het bord een nieuwere versie dan de eigen en blijft het wakker
+   (max. 15 min). De ESPHome Update Manager (HACS, KriVaTri, auto-update met scope "project")
+   ziet "Verbonden" aan gaan, compileert in de Device Builder en uploadt via OTA. Na de herstart
+   meldt het bord de nieuwe versie en slaapt weer.
+5. Lukt het twee wekbeurten niet, dan geeft het bord die versie op (fout `update_mislukt <versie>`)
+   en slaapt het normaal; een nog nieuwere versie begint opnieuw.
+
+De Update Manager drukt nooit zelf op "Ga slapen" en probeert niet opnieuw als het bord slaapt
+voordat de upload begint; daarom houdt het bord zelf de wachttijd bij. Builds komen uit de Device
+Builder (ESPHome 2026.11.3, zie de beveiligingsmelding van december 2026).
+
+### 3.7 Opbouw en tests
 
 - Eén gedeelde package `firmware/common/feeder.yaml`, met `kat.yaml` en `vis.yaml` die alleen
   substitutions zetten.
 - Lokale external component `firmware/components/feeder/`. De schema-parser en de berekening van de
   volgende wektijd zijn pure C++ zonder ESPHome-afhankelijkheden, met unit-tests die op de Mac
-  draaien (happy path, ongeldige invoer, middernacht, zomertijd, elke-N-dagen, pauze).
+  draaien (happy path, ongeldige invoer, middernacht, zomertijd, elke-N-dagen, pauze, zonsopgang
+  op vaste datums en coördinaten, voer-nu hooguit één keer, dagmaximum over resets, toegepast-status,
+  vorst, versievergelijking).
 - `esphome compile` voor beide configs moet slagen (ESPHome 2026.10.1 staat lokaal).
 - `secrets.yaml` niet in git; `secrets.yaml.example` wel.
 
@@ -378,7 +426,7 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
   `docs/datasheet-notes.md` met paginaverwijzing. Niets uit het hoofd.
 - Voorraad en LCSC-nummers opnieuw controleren; driverkeuze volgens de beslisregel.
 - In de ESPHome-documentatie bevestigen: deep sleep en ext1-wek op de C6, 32 kHz-kristal als
-  RTC-klokbron via `sdkconfig_options`, tijd blijft geldig over deep sleep, MQTT op ESP-IDF.
+  RTC-klokbron via `sdkconfig_options`, tijd blijft geldig over deep sleep, MQTT op ESP-IDF (sinds 2026-12-13 native API).
 - Klaar als: `docs/datasheet-notes.md` en een definitieve pinindeling bestaan.
 
 **M1 – Schema**
@@ -387,8 +435,9 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
   voorraad.
 
 **M2 – Firmware**
-- Component, YAML's, unit-tests, HA-packages (`homeassistant/voerautomaat_kat.yaml` en `_vis.yaml`: input_text,
-  automation voor retained publish, sync-status, meldingen bij fout en gemiste heartbeat).
+- Component, YAML's, unit-tests, HA-packages (`homeassistant/voerautomaat_kat.yaml`, `_vis.yaml` en
+  `_algemeen.yaml`: helpers, voeropdracht-automation, toegepast-status, meldingen bij fout, gemist
+  contact en niet toegepaste instellingen).
 - Klaar als: unit-tests groen, beide configs compileren, HA-package valideert als YAML.
 
 **⏸ Review door Tom** (schema-PDF, pinindeling, schema-formaat)
@@ -431,7 +480,8 @@ Git: `git init`, branch `feat/controller-v1`, conventional commits. Niet pushen.
 ## 9. Besloten (2026-11-28)
 
 1. KiCad via Homebrew: akkoord.
-2. MQTT, met retained berichten voor alle wijzigingen en updates (§3.2).
+2. ~~MQTT, met retained berichten voor alle wijzigingen en updates~~ Native API met HA-helpers
+   (2026-12-13, §3.1, §3.2).
 3. Motorgegevens zijn onbekend en worden gemeten met de meetrun van het bord (§3.4). Het ontwerp
    mag er dus niet van afhangen.
 4. NTP: de FortiGate, default gateway van het IoT-VLAN.

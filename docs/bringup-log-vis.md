@@ -7,6 +7,12 @@ linkerbovenhoek, bovenaanzicht (opdruk leesbaar, USB-C rechts).
 
 ## Waar we staan
 
+**Stand 2026-12-13** (branch `feat/native-api`): firmware en HA-packages omgebouwd van MQTT naar de
+ESPHome native API (PLAN.md §3). Host-tests (58) groen, `esphome compile` voor kat en vis groen
+(ESPHome 2026.10.1, placeholder-secrets). **Nog niet geflasht en niets in HA gedeployed.** Op het bord
+staat nog commit `20981ad` (config hash 0x8b3a0c94, MQTT). Testplan op de hardware: zie
+"Native API: test op de vis" hieronder; bevindingen V18–V23.
+
 **Stand 2026-12-11, 20:40** (bord 1, op de werkbank; kaart: [renders/bringup-map.png](renders/bringup-map.png)):
 
 - Klaar: stap 0 (visueel zonder loep, weerstanden, diodetest U4), stap 1 (eerste spanning, lage spanning,
@@ -169,6 +175,22 @@ fout. Let op: dat vangt alleen grove fouten. 4 C-alkalinecellen (≈ 7 Ah) zijn 
 | 2026-12-11 | OTA via retained `set/ota` (url + md5), labvoeding 6,0 V op J1; binary tijdelijk in HA `/local` (na de test verwijderd) | bord haalt de binary bij de volgende wifi-sessie, meldt de nieuwe firmware, wist `set/ota` | 20:26:57 verbonden (oude firmware), daarna sessies om 20:27:23 en 20:28:31; config hash 0xf5d8e968 → **0x06d07aee**; retained `set/ota` gewist door het bord | pass (seriële log ontbrak; volgorde uit Mosquitto-log) |
 | | OTA via `set/ota_mode` ON + `esphome upload --device <ip>` | bord blijft na wekken wakker (max. 30 min), upload slaagt; zonder knop is dit (naast `set/ota`) de enige manier om hem wakker te houden | | open |
 
+### Native API: test op de vis (2026-12-13, open)
+
+Eerst de huidige firmware-binary bewaren (terug naar `20981ad`). Flashen en alles wat de motor laat
+draaien alleen na akkoord van Tom.
+
+| Stap | Verwacht | Gemeten | Resultaat |
+|---|---|---|---|
+| Eigen ESPHome-apparaat in HA, toegevoegd op IP | entiteiten `sensor.voerautomaat_vis_...` zonder `_2` | | open |
+| Schema wijzigen terwijl het bord slaapt | "instellingen toegepast" `nee`, na de volgende check-in `ja` | | open |
+| Voer nu = 2 | precies 2 porties, één keer; teller terug op 0; ook na een RST tijdens de motor niet opnieuw | | open |
+| Wakker blijven aan / "Ga slapen" | blijft wakker (max. 30 min) / slaapt meteen, schakelaar uit | | open |
+| Nieuwe projectversie aangekondigd | Update Manager flasht bij de volgende check-in, zonder handmatige timing | | open |
+| `sunrise+15,1,/3` | "Volgende voeding" = zonsopgang + 15 min op een dag met dagnummer deelbaar door 3 (eerste: 2026-12-15 ≈ 09:00) | | open |
+| Bodemtemperatuur-template op −1 (gesimuleerd) | geplande voeding overgeslagen, resultaat `overgeslagen_vorst (-1.0 C)` | | open |
+| Wektijd per check-in in de log | `Sleeping … awake x s` en sensor "Wektijd vorige keer"; ≥ 10 check-ins, ook "Verbindtijd HA" | | open |
+
 ## Wijzigingen in `firmware/vis.yaml`
 
 | Datum | Instelling | Was (aanname) | Wordt | Op grond van |
@@ -179,6 +201,9 @@ fout. Let op: dat vangt alleen grove fouten. 4 C-alkalinecellen (≈ 7 Ah) zijn 
 | 2026-12-11 | `pwm`, `current_limit`, `sensor_blank_ms` | 70, true, 500 | ongewijzigd | motor start goed met begrensde aanloop (≈ 290–310 mA); 500 ms is 3 % van een omwenteling, spleetbreedte onbekend (V11) |
 | 2026-12-11 | `stall_ma` | 250 | **175** | halverwege loopstroom 44–46 mA en blokkeerstroom 304 mA (stap 5.3); 250 lag maar 54 mA onder de blokkeerstroom, te krap als een vermoeide batterij de blokkeerstroom onder ITRIP laat zakken |
 | 2026-12-11 | (op het bord) | | commit `20981ad` via USB geflasht 21:27 | config hash 0x57baeb6a → 0x8b3a0c94; SNTP ok, Fout geen, Batterij 6,10 V |
+| 2026-12-13 | `default_schedule` | `09:00,1,/2` | **`sunrise+15,1,/3`** | winterschema van Tom: elke 3 dagen bij zonsopgang + 15 min |
+| 2026-12-13 | `wifi_during_motor` (nieuw) | | true | de vis is voor de vorstcheck al verbonden; scheelt een tweede verbinding |
+| 2026-12-13 | `location`, `frost_temperature` (nieuw) | | uit secrets / `sensor.voerautomaat_vis_bodemtemperatuur` | zonsopgang en vorstcheck |
 
 ## Bevindingen voor een volgende revisie
 
@@ -203,3 +228,10 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V15 | 2026-12-11 | De vis krijgt geen knop (Tom: geen gaten in de behuizing). J4 blijft leeg, maar GPIO6 blijft wekbron en een wekbeurt via de knop geeft 1 portie. IN heeft een pull-up van 1 MΩ: lekstroom over de lege klem (condens bij de vijver) van een paar µA kan het bord wekken en laten voeren, begrensd door `max_portions_per_day` 3. Ook vervallen het lang indrukken voor `ota_mode` en de noodvoeding "alleen de knop geeft 1 portie" zonder geldige klok | Besluit Tom 2026-12-11: niet nodig, zo laten. Valt het in de praktijk op (Wekreden `knop` in HA zonder dat iemand iets deed), dan alsnog: knop per apparaat uit te zetten in de firmware |
 | V16 | 2026-12-11 | Eenmalig `driver_fout` (nFAULT laag gezien) bij de voeding direct na een RST op batterijen; resultaat wel `ok`, piek 90 mA, dus geen echte overstroom aannemelijk. Bij de geplande voeding daarna niet. Geen seriële log van het moment | In de gaten houden via de foutmelding in HA; komt hij terug, met USB-log uitzoeken (opstart van de driver na `power_aux_`, of remmen op de spleet) |
 | V17 | 2026-12-11 | Het voorbereide HA-package had twee fouten: `initial` op het schema (HA zet de waarde bij elke herstart terug en publiceert hem opnieuw) en een publicatie bij HA-start (bij een leeg veld zou de vis een leeg schema krijgen = alleen voeren met de knop, en de vis heeft geen knop) | Opgelost in `homeassistant/voerautomaat_vis.yaml`; het kat-package heeft dezelfde fouten nog, nalopen vóór gebruik |
+| V18 | 2026-12-12 | Eén retained `feed_now` is rond 22:20 vier keer uitgevoerd, over herstarts heen. Oorzaak van de herstarts onbekend. De MQTT-versie wiste de opdracht pas na het ontvangen en vóór de motor, maar bij een herstart vóór die wis-publicatie bij Mosquitto aankwam, kwam hij terug | Opgelost door het ontwerp van de native-API-versie: de id van de opdracht staat in NVS (commit) vóór de motor draait; host-test `feed_request_at_most_once`. Herstarts zelf: in de gaten houden (Wekreden, Heartbeat) |
+| V19 | 2026-12-13 | "Voerautomaat Vis schema aangekomen" stond altijd op `nee`, terwijl het bord gelijk had: checksum 16c5fa25 = CRC32("09:00,1,/2") (nagerekend met zlib). De template vergeleek met `sensor.voerautomaat_vis_schedule_checksum`; de entity heet `sensor.voerautomaat_vis_schema_checksum` (naar de Nederlandse naam "Schema checksum") | Nieuwe packages vergelijken de exacte tekst met "Schema toegepast" enz.; entity-ids volgen de Nederlandse namen. Na het toevoegen in HA nalopen |
+| V20 | 2026-12-13 | Zonsopgang op het bord (zonsopgangsvergelijking, −0,833°) gecontroleerd: Londen en Amsterdam 21 juni / 21 december binnen 1–2 min van gepubliceerde tabellen; Tromsø poolnacht/middernachtzon geeft geen tijd; op Toms locatie zonsopgang 2026-12-14 +44 s en zonsondergang 2026-12-13 +103 s t.o.v. HA `sun.sun` | Goed genoeg voor "zonsopgang + 15 min". Locatie staat alleen in `secrets.yaml` |
+| V21 | 2026-12-13 | ESPHome Update Manager (KriVaTri, v1.11.10) gelezen: maakt geen entiteiten, start een upload als de connectivity-sensor van het apparaat aan gaat (5 s debounce), compileert in de Device Builder en uploadt naar het IP uit de config-entry; probeert niet opnieuw als het apparaat slaapt voor de upload begint en drukt nooit zelf op een slaapknop. Het voorbeeld in zijn README houdt het apparaat 120 s wakker per wekbeurt: te duur op batterijen | Bord blijft alleen wakker als `input_text.voerautomaat_firmware_versie` nieuwer is dan de eigen versie (max. 15 min, twee wekbeurten per versie, dan fout `update_mislukt`). Op de hardware testen |
+| V22 | 2026-12-13 | ESPHome 2026.10 kan zelf naar HA bellen (`api: outgoing_connection`, TCP 6054); dat HA daarop luistert staat niet in de HA-docs. Zonder mDNS hangt de verbindtijd anders af van HA's reconnect-back-off | Optioneel `common/ha_dial.yaml`. Eerst meten zonder ("Verbindtijd HA"), dan eventueel aanzetten (Toms keuze: verbinding tweaken als hij traag blijkt) |
+| V23 | 2026-12-13 | Beveiligingsmelding ESPHome/HA december 2026: ESPHome ≥ 2026.11.3, HA ≥ 2026.12.2. HA draait 2026.12.2, de Device Builder 2026.11.3; lokaal staat 2026.10.1 | Releases bouwen via de Device Builder (zo doet de Update Manager het ook); de lokale build is alleen een controle. `min_version` blijft 2026.10.0 tot lokaal is bijgewerkt |
+| — | 2026-12-13 | Status oudere bevindingen in de native-API-versie: V5 (SNTP direct na wifi) en V12 (`batterij_laag` bij VBAT in rust onder `low_cell_mv`) ingebouwd; V13: geen voeding en geen voeropdracht zonder geldige klok; V7 vervalt (geen MQTT); V15: de knop voert alleen nog met een geldige klok | Op de hardware nalopen bij de test hierboven |
