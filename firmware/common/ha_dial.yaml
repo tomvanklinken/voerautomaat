@@ -1,0 +1,8 @@
+# Optional: the board dials Home Assistant itself right after Wi-Fi (ESPHome 2026.10
+# `outgoing_connection`), instead of waiting for HA's reconnect back-off. First knob if the
+# "Verbindtijd HA" sensor stays high. Needs a firewall rule IoT -> HA TCP 6054. Include it in
+# vis.yaml / kat.yaml under packages: `ha_dial: !include common/ha_dial.yaml`.
+api:
+  outgoing_connection:
+    host: !secret ha_host
+    delay: 0s

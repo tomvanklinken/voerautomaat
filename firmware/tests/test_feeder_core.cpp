@@ -371,85 +371,6 @@ TEST(clock_retry_backoff) {
   CHECK(clock_valid(utc(2026, 11, 28, 0, 0)));
 }
 
-// ------------------------------------------------------------------ retained messages
-
-TEST(topics) {
-  const std::string p = "voerautomaat/kat/set/";
-  CHECK(classify_topic(p, p + "schedule") == Topic::SCHEDULE);
-  CHECK(classify_topic(p, p + "feed_now") == Topic::FEED_NOW);
-  CHECK(classify_topic(p, p + "ota_mode") == Topic::OTA_MODE);
-  CHECK(classify_topic(p, p + "ota") == Topic::OTA);
-  CHECK(classify_topic(p, p + "nonsense") == Topic::UNKNOWN);
-  CHECK(classify_topic(p, "voerautomaat/vis/set/schedule") == Topic::UNKNOWN);
-  CHECK(classify_topic(p, p) == Topic::UNKNOWN);
-  CHECK(is_one_shot(Topic::FEED_NOW));
-  CHECK(is_one_shot(Topic::CALIBRATE));
-  CHECK(is_one_shot(Topic::OTA));
-  CHECK(!is_one_shot(Topic::SCHEDULE));
-  CHECK(!is_one_shot(Topic::OTA_MODE));
-  CHECK(!is_one_shot(Topic::PAUSE_UNTIL));
-}
-
-TEST(retained_persistent_rules) {
-  const std::string v = "07:00,2;18:00,2";
-  // New valid value: store.
-  CHECK(classify_message(Topic::SCHEDULE, v, 0, "").kind == InboxKind::STORE);
-  // Same value as stored (checksum match): no NVS write.
-  CHECK(classify_message(Topic::SCHEDULE, v, crc32(v), "").kind == InboxKind::IGNORE);
-  // Invalid value: keep the old one, report.
-  InboxAction r = classify_message(Topic::SCHEDULE, "25:00,1", 0, validate_payload(Topic::SCHEDULE, "25:00,1", AMS));
-  CHECK(r.kind == InboxKind::REJECT);
-  CHECK(!r.error.empty());
-  // Empty retained message (deleted on the broker): keep the stored value.
-  CHECK(classify_message(Topic::SCHEDULE, "", crc32(v), "").kind == InboxKind::IGNORE);
-  CHECK(classify_message(Topic::CONFIG, "  ", 0, "").kind == InboxKind::IGNORE);
-}
-
-TEST(retained_one_shot_rules) {
-  // Valid one-shot: clear the retained message first, then execute.
-  CHECK(classify_message(Topic::FEED_NOW, "2", 0, validate_payload(Topic::FEED_NOW, "2", AMS)).kind ==
-        InboxKind::CLEAR_THEN_EXECUTE);
-  // Already cleared: nothing to do (this is what comes back after our own clear).
-  CHECK(classify_message(Topic::FEED_NOW, "", 0, "").kind == InboxKind::IGNORE);
-  // Invalid one-shot: clear it anyway so it is not retried forever.
-  InboxAction r = classify_message(Topic::FEED_NOW, "99", 0, validate_payload(Topic::FEED_NOW, "99", AMS));
-  CHECK(r.kind == InboxKind::CLEAR_ONLY);
-  // The checksum is irrelevant for one-shots: the same command twice runs twice.
-  CHECK(classify_message(Topic::FEED_NOW, "1", crc32("1"), "").kind == InboxKind::CLEAR_THEN_EXECUTE);
-  CHECK(classify_message(Topic::UNKNOWN, "1", 0, "").kind == InboxKind::IGNORE);
-}
-
-TEST(validate_payloads) {
-  CHECK_STR(validate_payload(Topic::SCHEDULE, "07:00,1", AMS), "");
-  CHECK_STR(validate_payload(Topic::CONFIG, "{\"pwm\":70}", AMS), "");
-  CHECK(!validate_payload(Topic::CONFIG, "{\"pwm\":7}", AMS).empty());
-  CHECK_STR(validate_payload(Topic::PAUSE_UNTIL, "2026-12-24 18:00:00", AMS), "");
-  CHECK(!validate_payload(Topic::PAUSE_UNTIL, "morgen", AMS).empty());
-  CHECK_STR(validate_payload(Topic::OTA_MODE, "on", AMS), "");
-  CHECK(!validate_payload(Topic::OTA_MODE, "maybe", AMS).empty());
-  CHECK_STR(validate_payload(Topic::CALIBRATE, "5", AMS), "");
-  CHECK_STR(validate_payload(Topic::OTA, "{\"url\":\"http://h/f.bin\",\"md5\":\"0123456789abcdef0123456789abcdef\"}", AMS), "");
-  CHECK(!validate_payload(Topic::OTA, "{\"url\":\"ftp://h\"}", AMS).empty());
-}
-
-TEST(sync_marker) {
-  SyncTracker t;
-  CHECK(!t.on_marker("abc"));  // not started
-  t.start("n-123");
-  CHECK(!t.done());
-  CHECK(!t.on_marker("n-122"));  // stale marker of an earlier session
-  CHECK(t.on_marker("n-123"));
-  CHECK(t.done());
-  t.start("n-124");
-  CHECK(!t.done());
-}
-
-TEST(crc32_known_vector) {
-  CHECK_EQ(crc32("123456789"), 0xCBF43926u);
-  CHECK_STR(checksum_hex(0xCBF43926u), "cbf43926");
-  CHECK_EQ(crc32(""), 0u);
-}
-
 // ------------------------------------------------------------------ payload parsers
 
 TEST(json_parser) {
@@ -489,18 +410,6 @@ TEST(config_apply) {
   CHECK_STR(config_to_json(d), config_to_json(c));
 }
 
-TEST(feed_now_and_on_off) {
-  CHECK_EQ(*parse_feed_now("1"), 1);
-  CHECK_EQ(*parse_feed_now(" 20 "), 20);
-  CHECK(!parse_feed_now("0").has_value());
-  CHECK(!parse_feed_now("21").has_value());
-  CHECK(!parse_feed_now("-1").has_value());
-  CHECK(!parse_feed_now("1.5").has_value());
-  CHECK(*parse_on_off("ON"));
-  CHECK(!*parse_on_off("off"));
-  CHECK(!parse_on_off("1").has_value());
-}
-
 TEST(pause_until_parse) {
   CHECK_EQ(*parse_pause_until("", AMS), 0);
   CHECK_EQ(*parse_pause_until("none", AMS), 0);
@@ -510,33 +419,6 @@ TEST(pause_until_parse) {
   CHECK(!parse_pause_until("2026-02-30 12:00", AMS).has_value());
   CHECK(!parse_pause_until("2026-12-24", AMS).has_value());
   CHECK(!parse_pause_until("24-12-2026 18:00", AMS).has_value());
-}
-
-TEST(calibrate_parse) {
-  CHECK_EQ(parse_calibrate("5")->run_ms, 5000u);
-  auto j = parse_calibrate("{\"seconds\":3,\"gain\":\"high\",\"reverse\":true}");
-  CHECK(j.has_value());
-  CHECK_EQ(j->run_ms, 3000u);
-  CHECK(j->gain == Gain::HIGH_GAIN);
-  CHECK(j->reverse);
-  CHECK(!parse_calibrate("0").has_value());
-  CHECK(!parse_calibrate("61").has_value());
-  CHECK(!parse_calibrate("{\"seconds\":3,\"x\":1}").has_value());
-}
-
-TEST(ota_decision) {
-  const std::string md5 = "0123456789ABCDEF0123456789abcdef";
-  const std::string p = "{\"url\":\"http://10.0.0.5/kat.bin\",\"md5\":\"" + md5 + "\"}";
-  CHECK(decide_ota(p, "0123456789abcdef0123456789abcdef", 1400, 1200).action == OtaAction::SKIP_SAME);
-  CHECK(decide_ota(p, "ffffffffffffffffffffffffffffffff", 1100, 1200).action == OtaAction::SKIP_BATTERY);
-  OtaDecision f = decide_ota(p, "ffffffffffffffffffffffffffffffff", 1300, 1200);
-  CHECK(f.action == OtaAction::FLASH);
-  CHECK_STR(f.md5, "0123456789abcdef0123456789abcdef");
-  CHECK_STR(f.url, "http://10.0.0.5/kat.bin");
-  CHECK(decide_ota("{\"url\":\"file:///x\",\"md5\":\"" + md5 + "\"}", "", 2000, 0).action == OtaAction::INVALID);
-  CHECK(decide_ota("{\"url\":\"http://x\",\"md5\":\"123\"}", "", 2000, 0).action == OtaAction::INVALID);
-  CHECK(decide_ota("{\"url\":\"http://x\",\"md5\":\"" + md5 + "\",\"x\":1}", "", 2000, 0).action ==
-        OtaAction::INVALID);
 }
 
 TEST(battery_per_cell) {
@@ -812,13 +694,254 @@ TEST(config_current_limit) {
   CHECK(!apply_config_json("{\"current_limit\":\"off\"}", d).empty());
   CHECK(!apply_config_json("{\"current_limit\":0}", d).empty());
   CHECK(!d.current_limit);  // unchanged after an error
-  CHECK_STR(validate_payload(Topic::CONFIG, "{\"current_limit\":true}", AMS), "");
+  CHECK_STR(validate_setting(Setting::CONFIG, "{\"current_limit\":true}", AMS), "");
 }
 
 TEST(result_names) {
   CHECK_STR(result_name(PortionResult::NO_ROTATION), "geen_rotatie");
   CHECK_STR(result_name(PortionResult::STALLED), "vastgelopen");
   CHECK_STR(result_name(PortionResult::BATTERY_LOW), "batterij_zwak");
+}
+
+// ------------------------------------------------------------------ sun-relative schedules
+
+namespace {
+const GeoLocation LONDON{51.5074, -0.1278};
+const GeoLocation AMSTERDAM{52.3676, 4.9041};
+const GeoLocation TROMSO{69.6492, 18.9553};
+
+// Published times (rounded to the minute) allow for the ~1 minute error of the equation.
+bool near(std::optional<int64_t> t, int64_t expected, int64_t tolerance_s = 120) {
+  return t.has_value() && *t >= expected - tolerance_s && *t <= expected + tolerance_s;
+}
+}  // namespace
+
+TEST(sun_events_known_dates) {
+  // Reference: published sunrise/sunset tables (UTC).
+  CHECK(near(sun_event_utc(days_from_civil(2026, 6, 21), LONDON, true), utc(2026, 6, 21, 3, 43)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 6, 21), LONDON, false), utc(2026, 6, 21, 20, 21)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 12, 21), LONDON, true), utc(2026, 12, 21, 8, 4)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 12, 21), LONDON, false), utc(2026, 12, 21, 15, 53)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 12, 21), AMSTERDAM, true), utc(2026, 12, 21, 7, 48)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 12, 21), AMSTERDAM, false), utc(2026, 12, 21, 15, 29)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 6, 21), AMSTERDAM, true), utc(2026, 6, 21, 3, 18)));
+  CHECK(near(sun_event_utc(days_from_civil(2026, 6, 21), AMSTERDAM, false), utc(2026, 6, 21, 20, 6)));
+}
+
+TEST(sun_events_polar) {
+  CHECK(!sun_event_utc(days_from_civil(2026, 12, 21), TROMSO, true).has_value());  // polar night
+  CHECK(!sun_event_utc(days_from_civil(2026, 6, 21), TROMSO, false).has_value());  // midnight sun
+  // A sun-relative schedule simply has no feed on such days; the clock entry still works.
+  Schedule s = sched("sunrise,1;12:00,1");
+  auto next = next_feed_after(s, AMS, utc(2026, 12, 20, 12, 0), 0, TROMSO);
+  CHECK(next.has_value());
+  CHECK_EQ(next->utc, ams(2026, 12, 21, 12, 0));
+}
+
+TEST(schedule_sun_parse_and_format) {
+  ParseResult r = parse_schedule("sunrise+15,1,/3");
+  CHECK(r.ok);
+  CHECK_EQ(r.schedule.entries.size(), 1u);
+  CHECK(r.schedule.entries[0].anchor == Anchor::SUNRISE);
+  CHECK_EQ(r.schedule.entries[0].offset_min, 15);
+  CHECK(r.schedule.entries[0].rule == DayRule::EVERY_N);
+  CHECK_EQ(r.schedule.entries[0].every_n, 3);
+  CHECK(schedule_uses_sun(r.schedule));
+  CHECK(!schedule_uses_sun(sched("07:00,1")));
+  CHECK_STR(format_schedule(r.schedule), "sunrise+15,1,/3");
+  CHECK_STR(format_schedule(sched("sunset-30,2,67; 07:00,1 ; sunrise,1")), "07:00,1;sunrise,1;sunset-30,2,67");
+  CHECK_STR(format_schedule(sched("sunrise+0,1")), "sunrise,1");
+  CHECK(parse_schedule("sunrise-180,1").ok);
+  const char *bad[] = {"sunrise+181,1", "sunrise15,1", "sunrise+,1", "sunrise+1.5,1", "sunup,1", "sunset--5,1",
+                       "sunrise+15", "sunrise+15,0"};
+  for (const char *b : bad) {
+    ParseResult x = parse_schedule(b);
+    CHECK(!x.ok);
+    CHECK(!x.error.empty());
+  }
+}
+
+TEST(next_feed_sunrise_every_3_days) {
+  // Fish winter default: every 3 days at sunrise + 15 min. /3 phase: local day number % 3 == 0.
+  Schedule s = sched("sunrise+15,1,/3");
+  const int64_t after = utc(2026, 12, 13, 12, 0);
+  auto next = next_feed_after(s, AMS, after, 0, AMSTERDAM);
+  CHECK(next.has_value());
+  const int64_t day = to_local(next->utc, AMS).day_number;
+  CHECK_EQ(day % 3, 0);
+  CHECK(day > days_from_civil(2026, 12, 13) && day <= days_from_civil(2026, 12, 13) + 3);
+  CHECK_EQ(next->utc, *sun_event_utc(day, AMSTERDAM, true) + 15 * 60);
+  CHECK_EQ(next->portions, 1);
+  // The feed after that is exactly three local days later, again at its own sunrise + 15.
+  auto after_that = next_feed_after(s, AMS, next->utc, 0, AMSTERDAM);
+  CHECK(after_that.has_value());
+  CHECK_EQ(to_local(after_that->utc, AMS).day_number, day + 3);
+  CHECK_EQ(after_that->utc, *sun_event_utc(day + 3, AMSTERDAM, true) + 15 * 60);
+  // 2026-12-15 is day 20802 (divisible by 3): sunrise in Amsterdam is ~08:45 CET (07:45 UTC), so
+  // the feed lands at ~09:00 CET.
+  CHECK_EQ(days_from_civil(2026, 12, 15) % 3, 0);
+  CHECK_EQ(day, days_from_civil(2026, 12, 15));
+  CHECK(near(next->utc, utc(2026, 12, 15, 8, 0), 180));
+}
+
+TEST(sun_schedule_without_location_never_feeds) {
+  Schedule s = sched("sunrise+15,1,/3");
+  CHECK(!next_feed_after(s, AMS, utc(2026, 12, 13, 12, 0), 0).has_value());
+  CHECK(due_feeds(s, AMS, 0, utc(2026, 12, 15, 9, 0), 3600, 0).empty());
+}
+
+TEST(due_feeds_sunrise_once) {
+  Schedule s = sched("sunrise+15,1,/3");
+  const int64_t feed = *sun_event_utc(days_from_civil(2026, 12, 15), AMSTERDAM, true) + 15 * 60;
+  auto due = due_feeds(s, AMS, utc(2026, 12, 14, 12, 0), feed + 30, 3600, 0, AMSTERDAM);
+  CHECK_EQ(due.size(), 1u);
+  CHECK_EQ(due[0].utc, feed);
+  // Stored as last_done before the motor: a reset right after does not repeat it.
+  CHECK(due_feeds(s, AMS, feed, feed + 60, 3600, 0, AMSTERDAM).empty());
+  // DST does not matter for the sun: summer feed is at its own sunrise.
+  const int64_t day = days_from_civil(2026, 6, 21);
+  Schedule daily = sched("sunrise-10,1");
+  auto summer = next_feed_after(daily, AMS, utc(2026, 6, 20, 12, 0), 0, AMSTERDAM);
+  CHECK(summer.has_value());
+  CHECK_EQ(summer->utc, *sun_event_utc(day, AMSTERDAM, true) - 600);
+}
+
+// ------------------------------------------------------------------ daily maximum
+
+TEST(daily_count_holds_across_resets) {
+  DailyCount c;  // what NVS held at boot
+  const int64_t today = days_from_civil(2026, 12, 13);
+  CHECK_EQ(reserve_portions(c, today, 2, 3), 2u);
+  CHECK_EQ(c.fed, 2u);
+  // Reset while the motor ran: the reservation was committed, so after the reset (same struct
+  // loaded from NVS) only one portion is left today.
+  DailyCount after_reset = c;
+  CHECK_EQ(reserve_portions(after_reset, today, 2, 3), 1u);
+  CHECK_EQ(reserve_portions(after_reset, today, 1, 3), 0u);
+  // A failed portion gives its reservation back.
+  release_portions(after_reset, 1);
+  CHECK_EQ(after_reset.fed, 2u);
+  release_portions(after_reset, 9);
+  CHECK_EQ(after_reset.fed, 0u);
+  // New day: fresh budget.
+  CHECK_EQ(reserve_portions(c, today + 1, 5, 3), 3u);
+  CHECK_EQ(c.day, today + 1);
+}
+
+// ------------------------------------------------------------------ values from Home Assistant
+
+TEST(ha_missing_values) {
+  for (const char *m : {"", " ", "unknown", "unavailable", "Unavailable", "none"})
+    CHECK(ha_value_missing(m));
+  CHECK(!ha_value_missing("0"));
+  CHECK(!ha_value_missing("07:00,1"));
+}
+
+TEST(settings_applied_rules) {
+  const std::string applied = "sunrise+15,1,/3";
+  // Same text as applied: nothing to do, settings_applied stays yes.
+  CHECK(decide_setting(Setting::SCHEDULE, applied, applied, AMS).action == SettingAction::IGNORE);
+  // HA restarting / helper missing: never wipe the applied schedule.
+  CHECK(decide_setting(Setting::SCHEDULE, "unavailable", applied, AMS).action == SettingAction::IGNORE);
+  CHECK(decide_setting(Setting::SCHEDULE, "", applied, AMS).action == SettingAction::IGNORE);
+  // New valid value: store, after which the applied text equals the helper (settings_applied yes).
+  SettingDecision d = decide_setting(Setting::SCHEDULE, "sunrise+30,1,/3", applied, AMS);
+  CHECK(d.action == SettingAction::STORE);
+  CHECK(d.error.empty());
+  // Invalid value: keep the old one; applied != helper, so settings_applied stays no and the error
+  // is reported.
+  d = decide_setting(Setting::SCHEDULE, "25:00,1", applied, AMS);
+  CHECK(d.action == SettingAction::REJECT);
+  CHECK(!d.error.empty());
+  // Whitespace counts as a different text (HA compares texts, so the board stores it verbatim).
+  CHECK(decide_setting(Setting::SCHEDULE, "sunrise+15, 1, /3", applied, AMS).action == SettingAction::STORE);
+  CHECK(decide_setting(Setting::CONFIG, "{\"pwm\":70}", "", AMS).action == SettingAction::STORE);
+  CHECK(decide_setting(Setting::CONFIG, "{\"pwm\":7}", "", AMS).action == SettingAction::REJECT);
+  CHECK(decide_setting(Setting::PAUSE_UNTIL, "2026-12-24 18:00:00", "", AMS).action == SettingAction::STORE);
+  CHECK(decide_setting(Setting::PAUSE_UNTIL, "morgen", "", AMS).action == SettingAction::REJECT);
+  CHECK_STR(setting_name(Setting::SCHEDULE), "schema");
+}
+
+TEST(feed_request_parse) {
+  auto r = parse_feed_request("2@1765612800");
+  CHECK(r.has_value());
+  CHECK_EQ(r->portions, 2);
+  CHECK_STR(r->id, "1765612800");
+  CHECK(parse_feed_request(" 4@2026-12-13T09:00:00 ").has_value());
+  const char *bad[] = {"2", "@1", "2@", "x@1", "21@1", "-1@1", "2@a b", "2@0123456789012345678901234567890123"};
+  for (const char *b : bad)
+    CHECK(!parse_feed_request(b).has_value());
+}
+
+TEST(feed_request_at_most_once) {
+  // Nothing requested.
+  for (const char *none : {"", "unknown", "unavailable", "0", "0@123"})
+    CHECK(decide_feed_request(none, "", true).action == FeedRequestAction::NONE);
+  // New request with a valid clock: feed (the board stores the id first).
+  FeedRequestDecision d = decide_feed_request("2@100", "", true);
+  CHECK(d.action == FeedRequestAction::FEED);
+  CHECK_EQ(d.request.portions, 2);
+  // Board reset or lost Wi-Fi after storing the id, HA still shows the request: not again.
+  CHECK(decide_feed_request("2@100", "100", true).action == FeedRequestAction::ALREADY_DONE);
+  // HA restart keeps the input_text value, so the id is unchanged: still not again.
+  CHECK(decide_feed_request("2@100", "100", true).action == FeedRequestAction::ALREADY_DONE);
+  // A new request (other id) feeds once.
+  CHECK(decide_feed_request("3@101", "100", true).action == FeedRequestAction::FEED);
+  // No valid clock (after a battery swap): keep the request, do not consume it yet (V13).
+  CHECK(decide_feed_request("2@102", "101", false).action == FeedRequestAction::WAIT_CLOCK);
+  // Malformed: report.
+  CHECK(decide_feed_request("2", "", true).action == FeedRequestAction::INVALID);
+  CHECK(decide_feed_request("99@1", "", true).action == FeedRequestAction::INVALID);
+}
+
+TEST(frost_rules) {
+  CHECK(decide_frost("7.3", 0.0f).action == FrostAction::FEED);
+  CHECK(decide_frost("0.0", 0.0f).action == FrostAction::FEED);  // below, not at, the threshold
+  FrostDecision d = decide_frost("-0.4", 0.0f);
+  CHECK(d.action == FrostAction::SKIP);
+  CHECK(d.celsius < -0.39f && d.celsius > -0.41f);
+  CHECK(decide_frost("-3", 0.0f).action == FrostAction::SKIP);
+  // No usable value: feed (Tom, 2026-12-13).
+  for (const char *m : {"", "unknown", "unavailable", "abc", "1.5x"})
+    CHECK(decide_frost(m, 0.0f).action == FrostAction::FEED_NO_VALUE);
+  CHECK(decide_frost("1.5", 2.0f).action == FrostAction::SKIP);
+}
+
+TEST(version_compare) {
+  CHECK_EQ(compare_versions("1.0.0", "1.0.0"), 0);
+  CHECK_EQ(compare_versions("1.0", "1.0.0"), 0);
+  CHECK_EQ(compare_versions("1.0.10", "1.0.9"), 1);
+  CHECK_EQ(compare_versions("1.2.0", "1.10.0"), -1);
+  CHECK_EQ(compare_versions("2", "1.99.99"), 1);
+}
+
+TEST(update_wait_rules) {
+  // Nothing announced or not newer: sleep normally, reset the attempt counter.
+  CHECK(!decide_update_wait("", "1.1.0", "", 0, 2).stay);
+  CHECK(!decide_update_wait("unknown", "1.1.0", "1.2.0", 1, 2).stay);
+  CHECK(!decide_update_wait("1.1.0", "1.1.0", "1.1.0", 1, 2).stay);
+  CHECK(!decide_update_wait("1.0.0", "1.1.0", "", 0, 2).stay);  // older than running (USB flash)
+  UpdateWaitDecision d = decide_update_wait("1.2.0", "1.1.0", "", 0, 2);
+  CHECK(d.stay);
+  CHECK_STR(d.target, "1.2.0");
+  CHECK_EQ(d.attempts, 1);
+  d = decide_update_wait("1.2.0", "1.1.0", d.target, d.attempts, 2);
+  CHECK(d.stay);
+  CHECK_EQ(d.attempts, 2);
+  // Two waits without success: give up for this version, sleep normally.
+  d = decide_update_wait("1.2.0", "1.1.0", d.target, d.attempts, 2);
+  CHECK(!d.stay);
+  CHECK(d.gave_up);
+  // A newer announced version starts again.
+  d = decide_update_wait("1.2.1", "1.1.0", "1.2.0", 2, 2);
+  CHECK(d.stay);
+  CHECK_EQ(d.attempts, 1);
+}
+
+TEST(battery_low_warning) {
+  CHECK(battery_low(4390, 4, 1150));   // 1097 mV/cell (V12: was not reported)
+  CHECK(!battery_low(6000, 4, 1150));
+  CHECK(!battery_low(0, 4, 1150));     // not measured
 }
 
 int main() {

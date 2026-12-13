@@ -19,6 +19,8 @@ substitutions:
   gain: low
   max_portions_per_day: "10"
   current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
+  wifi_during_motor: "false"          # radio off while the motor runs (3 cells, least sag)
+  sync_interval: 24h              # check-in without a feed (settings, update, feed-now)
   wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
 
 packages:

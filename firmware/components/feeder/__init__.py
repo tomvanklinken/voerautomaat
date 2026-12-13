@@ -7,8 +7,9 @@ only maps the YAML configuration onto the C++ component.
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
-from esphome.components import deep_sleep, sensor, text_sensor
+from esphome.components import button, deep_sleep, ota, sensor, text_sensor
 from esphome.components.esp32 import include_builtin_idf_component
+from esphome.core import CORE
 from esphome.const import (
     CONF_ID,
     DEVICE_CLASS_CURRENT,
@@ -24,12 +25,14 @@ from esphome.const import (
     UNIT_VOLT,
 )
 
-DEPENDENCIES = ["esp32", "wifi", "mqtt", "deep_sleep"]
-AUTO_LOAD = ["sensor", "text_sensor"]
+DEPENDENCIES = ["esp32", "wifi", "api", "deep_sleep"]
+AUTO_LOAD = ["sensor", "text_sensor", "button"]
 MULTI_CONF = False
 
 feeder_ns = cg.esphome_ns.namespace("feeder")
 FeederComponent = feeder_ns.class_("FeederComponent", cg.Component)
+FeederButton = feeder_ns.class_("FeederButton", button.Button)
+FeederButtonKind = FeederButton.enum("Kind", is_class=True)
 feeder_core_ns = cg.global_ns.namespace("feeder_core")
 FeederConfig = feeder_core_ns.struct("FeederConfig")
 Gain = feeder_core_ns.enum("Gain", is_class=True)
@@ -40,7 +43,10 @@ CONF_TIMEZONE = "timezone"
 CONF_NTP_SERVER = "ntp_server"
 CONF_CELLS = "cells"
 CONF_DEEP_SLEEP_ID = "deep_sleep_id"
-CONF_OTA_ID = "ota_http_id"
+CONF_LOCATION = "location"
+CONF_HOME_ASSISTANT = "home_assistant"
+CONF_WIFI_DURING_MOTOR = "wifi_during_motor"
+CONF_BUTTONS = "buttons"
 CONF_PINS = "pins"
 CONF_ADC = "adc"
 CONF_DEFAULT_SCHEDULE = "default_schedule"
@@ -48,6 +54,10 @@ CONF_DEFAULTS = "defaults"
 CONF_BATTERY = "battery"
 CONF_TIMING = "timing"
 CONF_SENSORS = "sensors"
+
+# Order matches the HaInput enum in feeder.h.
+HA_INPUTS = ["schedule", "config", "pause_until", "feed_request", "stay_awake", "firmware_version",
+             "frost_temperature"]
 
 PIN_KEYS_OUT = ["in1", "in2", "enable", "gainsel", "imode", "led", "sensor_drive", "sensor_bias"]
 PIN_KEYS_IN = ["fault", "button", "sensor_edge"]
@@ -102,7 +112,63 @@ TIMING_SCHEMA = cv.Schema(
     {
         cv.Optional("sync_interval", default="24h"): cv.positive_time_period_seconds,
         cv.Optional("max_late", default="1h"): cv.positive_time_period_seconds,
-        cv.Optional("stay_awake", default="5min"): cv.positive_time_period_seconds,
+        # Longest the stay-awake helper keeps the board awake; then the board turns it off itself.
+        cv.Optional("stay_awake", default="30min"): cv.positive_time_period_seconds,
+        cv.Optional("ha_connect_timeout", default="60s"): cv.positive_time_period_seconds,
+        cv.Optional("ha_states_timeout", default="5s"): cv.positive_time_period_seconds,
+        # How long the board waits for the Update Manager after a newer version was announced.
+        cv.Optional("update_wait", default="15min"): cv.positive_time_period_seconds,
+        cv.Optional("update_attempts", default=2): cv.int_range(1, 10),
+        # Awake time after the first boot until Home Assistant has connected once (adding the device).
+        cv.Optional("first_boot", default="10min"): cv.positive_time_period_seconds,
+    }
+)
+
+
+def _entity_id(value):
+    value = cv.string_strict(value)
+    if "." not in value or " " in value:
+        raise cv.Invalid("expected a Home Assistant entity id like input_text.voerautomaat_vis_schema")
+    return value
+
+
+HA_SCHEMA = cv.Schema(
+    {
+        cv.Required("schedule"): _entity_id,
+        cv.Required("config"): _entity_id,
+        cv.Required("pause_until"): _entity_id,
+        cv.Required("feed_request"): _entity_id,
+        cv.Required("feed_counter"): _entity_id,
+        cv.Required("stay_awake"): _entity_id,
+        cv.Required("firmware_version"): _entity_id,
+        # Connect before a scheduled feed and skip it below `frost_below` (fish feeder only).
+        cv.Optional("frost_temperature"): _entity_id,
+        cv.Optional("frost_below", default=0.0): cv.float_range(min=-20, max=20),
+    }
+)
+
+
+def _latlon(value):
+    # Accepts a number or a string (`!secret` values arrive as strings).
+    try:
+        return float(value)
+    except (TypeError, ValueError) as err:
+        raise cv.Invalid("expected decimal degrees, e.g. 52.37") from err
+
+
+LOCATION_SCHEMA = cv.Schema(
+    {
+        cv.Required("latitude"): cv.All(_latlon, cv.float_range(min=-90, max=90)),
+        cv.Required("longitude"): cv.All(_latlon, cv.float_range(min=-180, max=180)),
+    }
+)
+
+BUTTONS_SCHEMA = cv.Schema(
+    {
+        cv.Optional("sleep"): button.button_schema(FeederButton, icon="mdi:sleep"),
+        cv.Optional("calibrate"): button.button_schema(
+            FeederButton, icon="mdi:tape-measure", entity_category=ENTITY_CATEGORY_DIAGNOSTIC
+        ),
     }
 )
 
@@ -122,6 +188,10 @@ SENSOR_DEFS = {
     "portions_total": dict(accuracy_decimals=0, state_class=STATE_CLASS_TOTAL_INCREASING),
     "last_portions": dict(accuracy_decimals=0),
     "heartbeat": dict(accuracy_decimals=0, entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "last_awake": dict(unit_of_measurement=UNIT_SECOND, accuracy_decimals=1, device_class=DEVICE_CLASS_DURATION,
+                       state_class=STATE_CLASS_MEASUREMENT, entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "ha_connect_time": dict(unit_of_measurement=UNIT_SECOND, accuracy_decimals=1, device_class=DEVICE_CLASS_DURATION,
+                            state_class=STATE_CLASS_MEASUREMENT, entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
 }
 TEXT_DEFS = {
     "last_feed": dict(device_class=DEVICE_CLASS_TIMESTAMP),
@@ -130,8 +200,12 @@ TEXT_DEFS = {
     "next_feed": dict(device_class=DEVICE_CLASS_TIMESTAMP),
     "last_sync": dict(device_class=DEVICE_CLASS_TIMESTAMP, entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "schedule": dict(),
-    "schedule_checksum": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
-    "config_checksum": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "applied_schedule": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "applied_config": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "applied_pause": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "feed_done": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "awake_reason": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "firmware_version": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "wake_reason": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "clock_source": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "calibration": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
@@ -146,6 +220,8 @@ SENSOR_SETTERS = {
     "portions_total": "set_portions_total_sensor",
     "last_portions": "set_last_portions_sensor",
     "heartbeat": "set_heartbeat_sensor",
+    "last_awake": "set_last_awake_sensor",
+    "ha_connect_time": "set_ha_connect_sensor",
 }
 TEXT_SETTERS = {
     "last_feed": "set_last_feed_text",
@@ -154,8 +230,12 @@ TEXT_SETTERS = {
     "next_feed": "set_next_feed_text",
     "last_sync": "set_last_sync_text",
     "schedule": "set_schedule_text",
-    "schedule_checksum": "set_schedule_checksum_text",
-    "config_checksum": "set_config_checksum_text",
+    "applied_schedule": "set_applied_schedule_text",
+    "applied_config": "set_applied_config_text",
+    "applied_pause": "set_applied_pause_text",
+    "feed_done": "set_feed_done_text",
+    "awake_reason": "set_awake_text",
+    "firmware_version": "set_project_version_text",
     "wake_reason": "set_wake_reason_text",
     "clock_source": "set_clock_source_text",
     "calibration": "set_calibration_text",
@@ -167,14 +247,6 @@ SENSORS_SCHEMA = cv.Schema(
         **{cv.Optional(k): text_sensor.text_sensor_schema(**v) for k, v in TEXT_DEFS.items()},
     }
 )
-
-
-def _ota_id_schema():
-    try:
-        from esphome.components.http_request.ota import OtaHttpRequestComponent
-    except ImportError:  # pragma: no cover
-        return cv.invalid("http_request OTA not available")
-    return cv.use_id(OtaHttpRequestComponent)
 
 
 def _validate_schedule(value):
@@ -193,7 +265,11 @@ CONFIG_SCHEMA = cv.Schema(
         cv.Required(CONF_NTP_SERVER): cv.string_strict,
         cv.Required(CONF_CELLS): cv.one_of(3, 4, int=True),
         cv.Required(CONF_DEEP_SLEEP_ID): cv.use_id(deep_sleep.DeepSleepComponent),
-        cv.Optional(CONF_OTA_ID): _ota_id_schema(),
+        cv.Optional(CONF_LOCATION): LOCATION_SCHEMA,
+        cv.Required(CONF_HOME_ASSISTANT): HA_SCHEMA,
+        # Keep Wi-Fi on while the motor runs: saves a reconnect when the feeder reports every feed.
+        cv.Optional(CONF_WIFI_DURING_MOTOR, default=False): cv.boolean,
+        cv.Optional(CONF_BUTTONS, default={}): BUTTONS_SCHEMA,
         cv.Required(CONF_PINS): cv.Schema(
             {
                 **{cv.Required(k): pins.internal_gpio_output_pin_schema for k in PIN_KEYS_OUT},
@@ -232,10 +308,21 @@ async def to_code(config):
 
     ds = await cg.get_variable(config[CONF_DEEP_SLEEP_ID])
     cg.add(var.set_deep_sleep(ds))
-    if CONF_OTA_ID in config:
-        cg.add_define("USE_FEEDER_HTTP_OTA")
-        ota = await cg.get_variable(config[CONF_OTA_ID])
-        cg.add(var.set_ota(ota))
+    # Never sleep halfway through an OTA upload.
+    ota.request_ota_state_listeners()
+
+    if CONF_LOCATION in config:
+        loc = config[CONF_LOCATION]
+        cg.add(var.set_location(loc["latitude"], loc["longitude"]))
+    ha = config[CONF_HOME_ASSISTANT]
+    for index, key in enumerate(HA_INPUTS):
+        if key in ha:
+            cg.add(var.set_ha_entity(index, ha[key]))
+    cg.add(var.set_feed_counter_entity(ha["feed_counter"]))
+    cg.add(var.set_frost_below(ha["frost_below"]))
+    cg.add(var.set_wifi_during_motor(config[CONF_WIFI_DURING_MOTOR]))
+    project = CORE.config.get("esphome", {}).get("project", {})
+    cg.add(var.set_project_version(project.get("version", "0")))
 
     p = config[CONF_PINS]
     pin_vars = {}
@@ -288,7 +375,9 @@ async def to_code(config):
     cg.add(var.set_battery_thresholds(b["empty_cell_mv"], b["full_cell_mv"], b["low_cell_mv"], b["ota_min_cell_mv"]))
     t = config[CONF_TIMING]
     cg.add(var.set_timing(t["sync_interval"].total_seconds, t["max_late"].total_seconds,
-                          t["stay_awake"].total_seconds))
+                          t["stay_awake"].total_seconds, t["ha_connect_timeout"].total_seconds,
+                          t["ha_states_timeout"].total_seconds, t["update_wait"].total_seconds,
+                          t["update_attempts"], t["first_boot"].total_seconds))
 
     s = config[CONF_SENSORS]
     for key, setter in SENSOR_SETTERS.items():
@@ -299,3 +388,9 @@ async def to_code(config):
         if key in s:
             ts = await text_sensor.new_text_sensor(s[key])
             cg.add(getattr(var, setter)(ts))
+
+    kinds = {"sleep": FeederButtonKind.SLEEP, "calibrate": FeederButtonKind.CALIBRATE}
+    for key, kind in kinds.items():
+        if key in config[CONF_BUTTONS]:
+            btn = await button.new_button(config[CONF_BUTTONS][key])
+            cg.add(btn.set_parent(var, kind))

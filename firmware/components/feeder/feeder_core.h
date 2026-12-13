@@ -1,5 +1,5 @@
-// Pure C++ core of the feeder: schedule parsing, time zone handling, next-wake calculation,
-// retained-message rules, config parsing and the per-portion motor state machine.
+// Pure C++ core of the feeder: schedule parsing, time zone and sun, next-wake calculation, the
+// rules for values from Home Assistant, config parsing and the per-portion motor state machine.
 //
 // This file must not include anything from ESPHome or ESP-IDF: it is compiled on the host by
 // firmware/tests/run_tests.sh and unit-tested there.
@@ -23,8 +23,14 @@ constexpr uint8_t MAX_EVERY_N_DAYS = 60;
 
 enum class DayRule : uint8_t { DAILY, WEEKDAYS, EVERY_N };
 
+// CLOCK: fixed wall-clock time; SUNRISE / SUNSET: the sun event of that local day plus offset_min.
+enum class Anchor : uint8_t { CLOCK, SUNRISE, SUNSET };
+constexpr int16_t MAX_SUN_OFFSET_MIN = 180;
+
 struct ScheduleEntry {
-  uint8_t hour{0};
+  Anchor anchor{Anchor::CLOCK};
+  int16_t offset_min{0};    // SUNRISE / SUNSET only, -180..180
+  uint8_t hour{0};          // CLOCK only
   uint8_t minute{0};
   uint8_t portions{1};
   DayRule rule{DayRule::DAILY};
@@ -48,10 +54,13 @@ struct ParseResult {
 //   HH:MM,portions,/N          every N days, phase = local day number since 1970-01-01
 //   HH:MM,portions,/N+K        every N days, shifted by K days (0 <= K < N)
 //   HH:MM,portions,1356        ISO weekdays (1 = Monday ... 7 = Sunday)
+// Instead of HH:MM the time can be relative to the sun, in minutes (-180..180):
+//   sunrise,1  sunrise+15,1,/3  sunset-30,2,67
 ParseResult parse_schedule(const std::string &text);
 
-// Canonical text form (sorted by time); used to show the active schedule in Home Assistant.
+// Canonical text form (clock entries by time, then sunrise, then sunset entries).
 std::string format_schedule(const Schedule &schedule);
+bool schedule_uses_sun(const Schedule &schedule);
 
 // ---------------------------------------------------------------------------------------------
 // Time zone (subset of POSIX TZ: "CET-1CEST,M3.5.0,M10.5.0/3", "UTC0")
@@ -99,6 +108,20 @@ LocalTime to_local(int64_t utc, const TimeZone &tz);
 int64_t local_to_utc(int64_t day_number, int seconds_of_day, const TimeZone &tz);
 
 // ---------------------------------------------------------------------------------------------
+// Sun
+// ---------------------------------------------------------------------------------------------
+
+struct GeoLocation {
+  double latitude{0};   // degrees, north positive
+  double longitude{0};  // degrees, east positive
+};
+
+// Sunrise or sunset (upper limb, standard refraction: altitude -0.833 degrees) on the local
+// calendar day `day_number`, as UTC seconds. Accurate to about a minute; nullopt when the sun
+// does not rise or set that day (polar day or night).
+std::optional<int64_t> sun_event_utc(int64_t day_number, const GeoLocation &loc, bool sunrise);
+
+// ---------------------------------------------------------------------------------------------
 // Feed planning
 // ---------------------------------------------------------------------------------------------
 
@@ -111,18 +134,31 @@ struct FeedEvent {
 bool entry_applies(const ScheduleEntry &entry, int64_t day_number, int iso_weekday);
 
 // First scheduled feed strictly after `after_utc` that is not paused (pause_until_utc <= 0 means
-// no pause; a feed exactly at pause_until_utc is allowed).
+// no pause; a feed exactly at pause_until_utc is allowed). Sun-relative entries need `loc`; without
+// it they never occur.
 std::optional<FeedEvent> next_feed_after(const Schedule &schedule, const TimeZone &tz, int64_t after_utc,
-                                         int64_t pause_until_utc);
+                                         int64_t pause_until_utc,
+                                         const std::optional<GeoLocation> &loc = std::nullopt);
 
 // Feeds with last_done_utc < t <= now_utc, not older than max_late_s and not paused, oldest first.
 // last_done_utc is written to NVS *before* the motor starts, so a reset halfway through a feed
 // never repeats it.
 std::vector<FeedEvent> due_feeds(const Schedule &schedule, const TimeZone &tz, int64_t last_done_utc,
-                                 int64_t now_utc, int64_t max_late_s, int64_t pause_until_utc);
+                                 int64_t now_utc, int64_t max_late_s, int64_t pause_until_utc,
+                                 const std::optional<GeoLocation> &loc = std::nullopt);
 
 // Portions that may still be given today without exceeding the daily maximum.
 uint8_t cap_portions(uint32_t requested, uint32_t fed_today, uint32_t max_per_day);
+
+// Daily maximum that holds across resets: the board stores this in NVS. Portions are reserved
+// (and the record committed) *before* the motor starts; failed portions are released afterwards.
+struct DailyCount {
+  int64_t day{-1};  // local day number the count belongs to; -1 = never fed
+  uint32_t fed{0};
+};
+// Returns how many of `requested` portions may run now and adds them to the count.
+uint32_t reserve_portions(DailyCount &count, int64_t today, uint32_t requested, uint32_t max_per_day);
+void release_portions(DailyCount &count, uint32_t portions);
 
 enum class WakeReason : uint8_t { FEED, SYNC, RETRY };
 
@@ -143,59 +179,80 @@ uint32_t clock_retry_delay_s(uint32_t attempt);
 bool clock_valid(int64_t utc);
 
 // ---------------------------------------------------------------------------------------------
-// Retained MQTT messages (PLAN.md §3.2)
+// Values from Home Assistant (helpers read with the native API at every check-in, PLAN.md §3.2)
 // ---------------------------------------------------------------------------------------------
 
-enum class Topic : uint8_t { SCHEDULE, CONFIG, PAUSE_UNTIL, FEED_NOW, CALIBRATE, OTA, OTA_MODE, UNKNOWN };
+// "", "unknown", "unavailable" and "none": HA has no value (entity missing, restarting, never set).
+bool ha_value_missing(const std::string &state);
 
-// `prefix` is "voerautomaat/<name>/set/".
-Topic classify_topic(const std::string &prefix, const std::string &topic);
-bool is_one_shot(Topic topic);
-const char *topic_suffix(Topic topic);
+enum class Setting : uint8_t { SCHEDULE, CONFIG, PAUSE_UNTIL };
+const char *setting_name(Setting setting);
 
-enum class InboxKind : uint8_t {
-  IGNORE,              // empty payload or unchanged persistent value: nothing to do
-  STORE,               // new valid persistent value: store in NVS, report checksum
-  REJECT,              // invalid persistent value: keep the old value, report the error
-  CLEAR_THEN_EXECUTE,  // one-shot command: publish an empty retained message first, then run it
-  CLEAR_ONLY,          // invalid one-shot command: clear it so it does not come back, report error
+// Validates a desired setting; returns an empty string when valid.
+std::string validate_setting(Setting setting, const std::string &value, const TimeZone &tz);
+
+enum class SettingAction : uint8_t {
+  IGNORE,  // HA has no value, or it equals what is applied: nothing to do, no NVS write
+  STORE,   // new valid value: store in NVS, then report it as applied
+  REJECT,  // invalid value: keep the applied one, report the error
 };
-
-struct InboxAction {
-  InboxKind kind{InboxKind::IGNORE};
+struct SettingDecision {
+  SettingAction action{SettingAction::IGNORE};
   std::string error;
 };
+// `desired` is the helper state in HA, `applied` the text stored in NVS (and reported back as the
+// "applied" entity, which HA compares with the helper: settings_applied).
+SettingDecision decide_setting(Setting setting, const std::string &desired, const std::string &applied,
+                               const TimeZone &tz);
 
-// `stored_checksum` is the checksum of the persistent value currently in NVS (ignored for
-// one-shot topics). `validator` errors decide between STORE/REJECT and CLEAR_THEN_EXECUTE/CLEAR_ONLY.
-InboxAction classify_message(Topic topic, const std::string &payload, uint32_t stored_checksum,
-                             const std::string &validation_error);
-
-// Validates a payload for its topic; returns an empty string when valid.
-std::string validate_payload(Topic topic, const std::string &payload, const TimeZone &tz);
-
-uint32_t crc32(const std::string &data);
-std::string checksum_hex(uint32_t crc);
-
-// Sync marker: the board publishes a nonce to its own marker topic after subscribing and only
-// considers the retained messages complete when the same nonce comes back.
-class SyncTracker {
- public:
-  void start(const std::string &nonce) {
-    nonce_ = nonce;
-    done_ = false;
-  }
-  bool on_marker(const std::string &payload) {
-    if (!nonce_.empty() && payload == nonce_)
-      done_ = true;
-    return done_;
-  }
-  bool done() const { return done_; }
-
- private:
-  std::string nonce_;
-  bool done_{false};
+// Feed-now request, written by HA as "N@id" (N = 1..20 portions, id = 1..31 characters out of
+// [A-Za-z0-9._:-], unique per request). A count of 0, an empty or missing value means none.
+struct FeedRequest {
+  uint8_t portions{0};
+  std::string id;
 };
+std::optional<FeedRequest> parse_feed_request(const std::string &text);
+
+enum class FeedRequestAction : uint8_t {
+  NONE,          // no request
+  FEED,          // new request: store its id in NVS (commit), then feed
+  ALREADY_DONE,  // this id was consumed before (its reset to 0 did not reach HA yet): ignore
+  WAIT_CLOCK,    // valid new request, but no valid clock yet: keep it for later, do not consume
+  INVALID,       // malformed: report, do not feed
+};
+struct FeedRequestDecision {
+  FeedRequestAction action{FeedRequestAction::NONE};
+  FeedRequest request;
+};
+// At-most-once: a request is consumed by storing its id before the motor runs, so a reset, lost
+// Wi-Fi or an HA restart can never make the same request feed twice.
+FeedRequestDecision decide_feed_request(const std::string &text, const std::string &done_id, bool clock_ok);
+
+// Frozen pond: skip a scheduled feed when the temperature (HA state text, degrees C) is below the
+// threshold. Without a usable value the feed goes ahead (decision Tom 2026-12-13).
+enum class FrostAction : uint8_t { FEED, FEED_NO_VALUE, SKIP };
+struct FrostDecision {
+  FrostAction action{FrostAction::FEED};
+  float celsius{0};
+};
+FrostDecision decide_frost(const std::string &ha_state, float threshold_c);
+
+// Dotted numeric versions ("1.2.10"): <0, 0, >0. Missing parts count as 0; non-numeric parts
+// compare as 0.
+int compare_versions(const std::string &a, const std::string &b);
+
+// Firmware update through the ESPHome Update Manager in HA: that installs a new build when the
+// device comes online, so the board stays awake when HA announces a newer project version than it
+// runs. Each target version gets at most `max_attempts` waits, so a broken build does not keep
+// the board awake at every check-in.
+struct UpdateWaitDecision {
+  bool stay{false};
+  bool gave_up{false};
+  std::string target;      // store in NVS
+  uint8_t attempts{0};     // store in NVS
+};
+UpdateWaitDecision decide_update_wait(const std::string &announced, const std::string &running,
+                                      const std::string &last_target, uint8_t attempts, uint8_t max_attempts);
 
 // ---------------------------------------------------------------------------------------------
 // Payload parsers
@@ -263,35 +320,15 @@ struct FeederConfig {
 std::string apply_config_json(const std::string &json, FeederConfig &config);
 std::string config_to_json(const FeederConfig &config);
 
-// feed_now payload: "1".."20".
-std::optional<uint8_t> parse_feed_now(const std::string &payload);
-
-// pause_until payload: "YYYY-MM-DD HH:MM[:SS]" or "YYYY-MM-DDTHH:MM[:SS]" in local time,
+// pause_until value: "YYYY-MM-DD HH:MM[:SS]" or "YYYY-MM-DDTHH:MM[:SS]" in local time,
 // or "", "0", "none", "off" for no pause (returns 0). Returns nullopt when invalid.
 std::optional<int64_t> parse_pause_until(const std::string &payload, const TimeZone &tz);
-
-// ota_mode payload: ON/OFF.
-std::optional<bool> parse_on_off(const std::string &payload);
 
 struct CalibrateRequest {
   uint32_t run_ms{5000};
   Gain gain{Gain::LOW_GAIN};
   bool reverse{false};
 };
-// calibrate payload: a number of seconds ("5") or {"seconds":5,"gain":"low","reverse":false}.
-std::optional<CalibrateRequest> parse_calibrate(const std::string &payload);
-
-enum class OtaAction : uint8_t { INVALID, SKIP_SAME, SKIP_BATTERY, FLASH };
-struct OtaDecision {
-  OtaAction action{OtaAction::INVALID};
-  std::string url;
-  std::string md5;
-  std::string error;
-};
-// ota payload: {"url":"http(s)://...","md5":"<32 hex>"}.
-OtaDecision decide_ota(const std::string &payload, const std::string &running_md5, uint32_t vbat_load_cell_mv,
-                       uint32_t min_cell_mv);
-
 // ---------------------------------------------------------------------------------------------
 // Battery
 // ---------------------------------------------------------------------------------------------
@@ -299,6 +336,8 @@ OtaDecision decide_ota(const std::string &payload, const std::string &running_md
 // Linear between empty and full per-cell voltage, clamped to 0..100.
 float battery_percent(uint32_t pack_mv, uint8_t cells, uint32_t empty_cell_mv, uint32_t full_cell_mv);
 uint32_t per_cell_mv(uint32_t pack_mv, uint8_t cells);
+// Rest voltage below the per-cell warning level (reported as batterij_laag, finding V12).
+bool battery_low(uint32_t pack_mv, uint8_t cells, uint32_t low_cell_mv);
 
 // ---------------------------------------------------------------------------------------------
 // Motor state machine for one portion (PLAN.md §3.4)

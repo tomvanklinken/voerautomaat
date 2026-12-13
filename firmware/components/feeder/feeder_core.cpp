@@ -91,20 +91,37 @@ ParseResult parse_schedule(const std::string &text) {
     const std::string where = "entry " + std::to_string(i + 1) + ": ";
     std::vector<std::string> fields = split(items[i], ',');
     if (fields.size() < 2 || fields.size() > 3) {
-      result.error = where + "expected HH:MM,portions[,days]";
+      result.error = where + "expected HH:MM|sunrise[+-M]|sunset[+-M],portions[,days]";
       return result;
     }
     ScheduleEntry e;
-    std::vector<std::string> hm = split(fields[0], ':');
-    uint32_t h = 0;
-    uint32_t m = 0;
-    if (hm.size() != 2 || hm[0].size() > 2 || hm[1].size() != 2 || !parse_uint(hm[0], h, 23) ||
-        !parse_uint(hm[1], m, 59)) {
-      result.error = where + "invalid time '" + fields[0] + "'";
-      return result;
+    const std::string &when = fields[0];
+    const bool rise = when.rfind("sunrise", 0) == 0;
+    const bool set = when.rfind("sunset", 0) == 0;
+    if (rise || set) {
+      e.anchor = rise ? Anchor::SUNRISE : Anchor::SUNSET;
+      const std::string off = when.substr(rise ? 7 : 6);
+      if (!off.empty()) {
+        uint32_t minutes = 0;
+        if ((off[0] != '+' && off[0] != '-') ||
+            !parse_uint(off.substr(1), minutes, static_cast<uint32_t>(MAX_SUN_OFFSET_MIN))) {
+          result.error = where + "sun offset must be +M or -M minutes (max 180)";
+          return result;
+        }
+        e.offset_min = static_cast<int16_t>(off[0] == '-' ? -static_cast<int32_t>(minutes) : minutes);
+      }
+    } else {
+      std::vector<std::string> hm = split(when, ':');
+      uint32_t h = 0;
+      uint32_t m = 0;
+      if (hm.size() != 2 || hm[0].size() > 2 || hm[1].size() != 2 || !parse_uint(hm[0], h, 23) ||
+          !parse_uint(hm[1], m, 59)) {
+        result.error = where + "invalid time '" + when + "'";
+        return result;
+      }
+      e.hour = static_cast<uint8_t>(h);
+      e.minute = static_cast<uint8_t>(m);
     }
-    e.hour = static_cast<uint8_t>(h);
-    e.minute = static_cast<uint8_t>(m);
     uint32_t portions = 0;
     if (!parse_uint(fields[1], portions, MAX_PORTIONS_PER_ENTRY) || portions == 0) {
       result.error = where + "portions must be 1..20";
@@ -153,9 +170,15 @@ ParseResult parse_schedule(const std::string &text) {
     }
     result.schedule.entries.push_back(e);
   }
+  // Display order only (feeds are always planned by their actual instant): clock entries by time,
+  // then sunrise, then sunset entries by offset.
   std::stable_sort(result.schedule.entries.begin(), result.schedule.entries.end(),
                    [](const ScheduleEntry &a, const ScheduleEntry &b) {
-                     return a.hour * 60 + a.minute < b.hour * 60 + b.minute;
+                     if (a.anchor != b.anchor)
+                       return a.anchor < b.anchor;
+                     if (a.anchor == Anchor::CLOCK)
+                       return a.hour * 60 + a.minute < b.hour * 60 + b.minute;
+                     return a.offset_min < b.offset_min;
                    });
   result.ok = true;
   return result;
@@ -166,8 +189,17 @@ std::string format_schedule(const Schedule &schedule) {
   for (const auto &e : schedule.entries) {
     if (!out.empty())
       out += ';';
-    char buf[24];
-    std::snprintf(buf, sizeof(buf), "%02u:%02u,%u", e.hour, e.minute, e.portions);
+    char buf[32];
+    if (e.anchor == Anchor::CLOCK) {
+      std::snprintf(buf, sizeof(buf), "%02u:%02u,%u", e.hour, e.minute, e.portions);
+    } else {
+      const char *name = e.anchor == Anchor::SUNRISE ? "sunrise" : "sunset";
+      if (e.offset_min == 0) {
+        std::snprintf(buf, sizeof(buf), "%s,%u", name, e.portions);
+      } else {
+        std::snprintf(buf, sizeof(buf), "%s%+d,%u", name, e.offset_min, e.portions);
+      }
+    }
     out += buf;
     if (e.rule == DayRule::EVERY_N) {
       out += ",/" + std::to_string(e.every_n);
@@ -181,6 +213,11 @@ std::string format_schedule(const Schedule &schedule) {
     }
   }
   return out;
+}
+
+bool schedule_uses_sun(const Schedule &schedule) {
+  return std::any_of(schedule.entries.begin(), schedule.entries.end(),
+                     [](const ScheduleEntry &e) { return e.anchor != Anchor::CLOCK; });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -399,6 +436,35 @@ int64_t local_to_utc(int64_t day_number, int seconds_of_day, const TimeZone &tz)
 }
 
 // ---------------------------------------------------------------------------------------------
+// Sun
+// ---------------------------------------------------------------------------------------------
+
+// The "sunrise equation" (NOAA-derived, as on Wikipedia's "Sunrise equation" page): mean solar
+// noon, solar mean anomaly, equation of the centre, ecliptic longitude, transit, declination and
+// hour angle. Error about a minute at mid latitudes, which is far below what a feeder needs.
+std::optional<int64_t> sun_event_utc(int64_t day_number, const GeoLocation &loc, bool sunrise) {
+  constexpr double PI = 3.14159265358979323846;
+  constexpr double RAD = PI / 180.0;
+  // Days since 2000-01-01T12:00 (J2000) at local mean noon of this calendar day. 1970-01-01 is
+  // day 0 here and JD 2440587.5 at 00:00 UTC, J2000 is JD 2451545.0.
+  const double n = static_cast<double>(day_number) + 2440587.5 + 0.5 - 2451545.0 + 0.0008;
+  const double j_star = n - loc.longitude / 360.0;
+  const double m = std::fmod(357.5291 + 0.98560028 * j_star, 360.0);
+  const double c = 1.9148 * std::sin(m * RAD) + 0.0200 * std::sin(2 * m * RAD) + 0.0003 * std::sin(3 * m * RAD);
+  const double lambda = std::fmod(m + c + 180.0 + 102.9372, 360.0);
+  const double j_transit = 2451545.0 + j_star + 0.0053 * std::sin(m * RAD) - 0.0069 * std::sin(2 * lambda * RAD);
+  const double sin_decl = std::sin(lambda * RAD) * std::sin(23.4397 * RAD);
+  const double cos_decl = std::cos(std::asin(sin_decl));
+  const double phi = loc.latitude * RAD;
+  const double cos_omega = (std::sin(-0.833 * RAD) - std::sin(phi) * sin_decl) / (std::cos(phi) * cos_decl);
+  if (cos_omega < -1.0 || cos_omega > 1.0)
+    return std::nullopt;
+  const double omega = std::acos(cos_omega) / RAD;
+  const double jd = j_transit + (sunrise ? -omega : omega) / 360.0;
+  return static_cast<int64_t>(std::llround((jd - 2440587.5) * 86400.0));
+}
+
+// ---------------------------------------------------------------------------------------------
 // Feed planning
 // ---------------------------------------------------------------------------------------------
 
@@ -418,7 +484,7 @@ namespace {
 
 // All events whose local date lies in [first_day, last_day], in time order.
 std::vector<FeedEvent> events_in_days(const Schedule &schedule, const TimeZone &tz, int64_t first_day,
-                                      int64_t last_day) {
+                                      int64_t last_day, const std::optional<GeoLocation> &loc) {
   std::vector<FeedEvent> out;
   for (int64_t day = first_day; day <= last_day; day++) {
     const int wd = iso_weekday_from_days(day);
@@ -427,7 +493,16 @@ std::vector<FeedEvent> events_in_days(const Schedule &schedule, const TimeZone &
       if (!entry_applies(e, day, wd))
         continue;
       FeedEvent ev;
-      ev.utc = local_to_utc(day, e.hour * 3600 + e.minute * 60, tz);
+      if (e.anchor == Anchor::CLOCK) {
+        ev.utc = local_to_utc(day, e.hour * 3600 + e.minute * 60, tz);
+      } else {
+        if (!loc.has_value())
+          continue;
+        auto sun = sun_event_utc(day, *loc, e.anchor == Anchor::SUNRISE);
+        if (!sun.has_value())
+          continue;
+        ev.utc = *sun + e.offset_min * 60;
+      }
       ev.portions = e.portions;
       ev.entry = static_cast<uint8_t>(i);
       out.push_back(ev);
@@ -449,14 +524,14 @@ std::vector<FeedEvent> events_in_days(const Schedule &schedule, const TimeZone &
 }  // namespace
 
 std::optional<FeedEvent> next_feed_after(const Schedule &schedule, const TimeZone &tz, int64_t after_utc,
-                                         int64_t pause_until_utc) {
+                                         int64_t pause_until_utc, const std::optional<GeoLocation> &loc) {
   if (schedule.entries.empty())
     return std::nullopt;
   const int64_t from = std::max(after_utc, pause_until_utc > 0 ? pause_until_utc - 1 : after_utc);
   const int64_t first_day = to_local(from, tz).day_number - 1;
   // Look ahead in chunks; the longest gap is MAX_EVERY_N_DAYS (or 7 for weekdays).
   for (int64_t chunk = first_day; chunk < first_day + 2 * MAX_EVERY_N_DAYS + 7; chunk += 8) {
-    for (const auto &ev : events_in_days(schedule, tz, chunk, chunk + 8)) {
+    for (const auto &ev : events_in_days(schedule, tz, chunk, chunk + 8, loc)) {
       if (ev.utc > after_utc && (pause_until_utc <= 0 || ev.utc >= pause_until_utc))
         return ev;
     }
@@ -465,14 +540,15 @@ std::optional<FeedEvent> next_feed_after(const Schedule &schedule, const TimeZon
 }
 
 std::vector<FeedEvent> due_feeds(const Schedule &schedule, const TimeZone &tz, int64_t last_done_utc,
-                                 int64_t now_utc, int64_t max_late_s, int64_t pause_until_utc) {
+                                 int64_t now_utc, int64_t max_late_s, int64_t pause_until_utc,
+                                 const std::optional<GeoLocation> &loc) {
   std::vector<FeedEvent> out;
   if (schedule.entries.empty() || now_utc <= last_done_utc)
     return out;
   const int64_t window_start = std::max(last_done_utc, now_utc - max_late_s - 1);
   const int64_t first_day = to_local(window_start, tz).day_number - 1;
   const int64_t last_day = to_local(now_utc, tz).day_number + 1;
-  for (const auto &ev : events_in_days(schedule, tz, first_day, last_day)) {
+  for (const auto &ev : events_in_days(schedule, tz, first_day, last_day, loc)) {
     if (ev.utc <= last_done_utc || ev.utc > now_utc)
       continue;
     if (ev.utc < now_utc - max_late_s)
@@ -489,6 +565,18 @@ uint8_t cap_portions(uint32_t requested, uint32_t fed_today, uint32_t max_per_da
     return 0;
   return static_cast<uint8_t>(std::min<uint32_t>({requested, max_per_day - fed_today, 255}));
 }
+
+uint32_t reserve_portions(DailyCount &count, int64_t today, uint32_t requested, uint32_t max_per_day) {
+  if (count.day != today) {
+    count.day = today;
+    count.fed = 0;
+  }
+  const uint32_t allowed = cap_portions(requested, count.fed, max_per_day);
+  count.fed += allowed;
+  return allowed;
+}
+
+void release_portions(DailyCount &count, uint32_t portions) { count.fed -= std::min(count.fed, portions); }
 
 WakePlan plan_wake(int64_t now_utc, const std::optional<FeedEvent> &next_feed, int64_t last_sync_utc,
                    int64_t sync_interval_s, int64_t min_sleep_s) {
@@ -520,108 +608,148 @@ uint32_t clock_retry_delay_s(uint32_t attempt) {
 bool clock_valid(int64_t utc) { return utc >= 1735689600;  /* 2025-01-01T00:00:00Z */ }
 
 // ---------------------------------------------------------------------------------------------
-// Retained messages
+// Values from Home Assistant
 // ---------------------------------------------------------------------------------------------
 
-const char *topic_suffix(Topic topic) {
-  switch (topic) {
-    case Topic::SCHEDULE:
-      return "schedule";
-    case Topic::CONFIG:
+bool ha_value_missing(const std::string &state) {
+  std::string s = trim(state);
+  for (auto &c : s)
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  return s.empty() || s == "unknown" || s == "unavailable" || s == "none";
+}
+
+const char *setting_name(Setting setting) {
+  switch (setting) {
+    case Setting::SCHEDULE:
+      return "schema";
+    case Setting::CONFIG:
       return "config";
-    case Topic::PAUSE_UNTIL:
-      return "pause_until";
-    case Topic::FEED_NOW:
-      return "feed_now";
-    case Topic::CALIBRATE:
-      return "calibrate";
-    case Topic::OTA:
-      return "ota";
-    case Topic::OTA_MODE:
-      return "ota_mode";
-    default:
-      return "";
+    case Setting::PAUSE_UNTIL:
+      return "pauze";
   }
+  return "";
 }
 
-Topic classify_topic(const std::string &prefix, const std::string &topic) {
-  if (topic.size() <= prefix.size() || topic.compare(0, prefix.size(), prefix) != 0)
-    return Topic::UNKNOWN;
-  const std::string suffix = topic.substr(prefix.size());
-  for (Topic t : {Topic::SCHEDULE, Topic::CONFIG, Topic::PAUSE_UNTIL, Topic::FEED_NOW, Topic::CALIBRATE, Topic::OTA,
-                  Topic::OTA_MODE}) {
-    if (suffix == topic_suffix(t))
-      return t;
-  }
-  return Topic::UNKNOWN;
-}
-
-bool is_one_shot(Topic topic) {
-  return topic == Topic::FEED_NOW || topic == Topic::CALIBRATE || topic == Topic::OTA;
-}
-
-InboxAction classify_message(Topic topic, const std::string &payload, uint32_t stored_checksum,
-                             const std::string &validation_error) {
-  InboxAction action;
-  if (topic == Topic::UNKNOWN)
-    return action;
-  // An empty retained message is how a value is deleted on the broker. For one-shot commands it
-  // means "already handled"; for persistent values it means "keep what is stored".
-  if (trim(payload).empty())
-    return action;
-  if (is_one_shot(topic)) {
-    action.kind = validation_error.empty() ? InboxKind::CLEAR_THEN_EXECUTE : InboxKind::CLEAR_ONLY;
-    action.error = validation_error;
-    return action;
-  }
-  if (crc32(payload) == stored_checksum)
-    return action;  // unchanged: no NVS write
-  action.kind = validation_error.empty() ? InboxKind::STORE : InboxKind::REJECT;
-  action.error = validation_error;
-  return action;
-}
-
-std::string validate_payload(Topic topic, const std::string &payload, const TimeZone &tz) {
-  switch (topic) {
-    case Topic::SCHEDULE: {
-      ParseResult r = parse_schedule(payload);
+std::string validate_setting(Setting setting, const std::string &value, const TimeZone &tz) {
+  switch (setting) {
+    case Setting::SCHEDULE: {
+      ParseResult r = parse_schedule(value);
       return r.ok ? "" : r.error;
     }
-    case Topic::CONFIG: {
+    case Setting::CONFIG: {
       FeederConfig scratch;
-      return apply_config_json(payload, scratch);
+      return apply_config_json(value, scratch);
     }
-    case Topic::PAUSE_UNTIL:
-      return parse_pause_until(payload, tz).has_value() ? "" : "invalid date/time";
-    case Topic::FEED_NOW:
-      return parse_feed_now(payload).has_value() ? "" : "portions must be 1..20";
-    case Topic::CALIBRATE:
-      return parse_calibrate(payload).has_value() ? "" : "invalid calibrate request";
-    case Topic::OTA: {
-      OtaDecision d = decide_ota(payload, "", 0, 0);
-      return d.action == OtaAction::INVALID ? d.error : "";
-    }
-    case Topic::OTA_MODE:
-      return parse_on_off(payload).has_value() ? "" : "expected ON or OFF";
-    default:
-      return "unknown topic";
+    case Setting::PAUSE_UNTIL:
+      return parse_pause_until(value, tz).has_value() ? "" : "invalid date/time";
   }
+  return "unknown setting";
 }
 
-uint32_t crc32(const std::string &data) {
-  uint32_t crc = 0xFFFFFFFFu;
-  for (unsigned char c : data) {
-    crc ^= c;
-    for (int k = 0; k < 8; k++)
-      crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
-  }
-  return ~crc;
+SettingDecision decide_setting(Setting setting, const std::string &desired, const std::string &applied,
+                               const TimeZone &tz) {
+  SettingDecision d;
+  // A missing value is never applied: an HA restart or a deleted helper must not wipe the
+  // schedule (the fish feeder has no button to feed by hand).
+  if (ha_value_missing(desired) || desired == applied)
+    return d;
+  d.error = validate_setting(setting, desired, tz);
+  d.action = d.error.empty() ? SettingAction::STORE : SettingAction::REJECT;
+  return d;
 }
 
-std::string checksum_hex(uint32_t crc) {
-  char buf[9];
-  std::snprintf(buf, sizeof(buf), "%08x", static_cast<unsigned>(crc));
-  return buf;
+std::optional<FeedRequest> parse_feed_request(const std::string &text) {
+  const std::string s = trim(text);
+  const size_t at = s.find('@');
+  if (at == std::string::npos)
+    return std::nullopt;
+  uint32_t n = 0;
+  if (!parse_uint(s.substr(0, at), n, MAX_PORTIONS_PER_ENTRY))
+    return std::nullopt;
+  FeedRequest r;
+  r.portions = static_cast<uint8_t>(n);
+  r.id = s.substr(at + 1);
+  if (r.id.empty() || r.id.size() > 31)
+    return std::nullopt;
+  for (char c : r.id) {
+    const bool ok = std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '_' || c == ':' || c == '-';
+    if (!ok)
+      return std::nullopt;
+  }
+  return r;
+}
+
+FeedRequestDecision decide_feed_request(const std::string &text, const std::string &done_id, bool clock_ok) {
+  FeedRequestDecision d;
+  const std::string s = trim(text);
+  if (ha_value_missing(s) || s == "0" || s.rfind("0@", 0) == 0)
+    return d;
+  auto r = parse_feed_request(s);
+  if (!r.has_value() || r->portions == 0) {
+    d.action = FeedRequestAction::INVALID;
+    return d;
+  }
+  d.request = *r;
+  if (r->id == done_id) {
+    d.action = FeedRequestAction::ALREADY_DONE;
+  } else if (!clock_ok) {
+    d.action = FeedRequestAction::WAIT_CLOCK;
+  } else {
+    d.action = FeedRequestAction::FEED;
+  }
+  return d;
+}
+
+FrostDecision decide_frost(const std::string &ha_state, float threshold_c) {
+  FrostDecision d;
+  const std::string s = trim(ha_state);
+  if (ha_value_missing(s)) {
+    d.action = FrostAction::FEED_NO_VALUE;
+    return d;
+  }
+  char *end = nullptr;
+  const double v = std::strtod(s.c_str(), &end);
+  if (end == s.c_str() || *end != '\0' || !std::isfinite(v)) {
+    d.action = FrostAction::FEED_NO_VALUE;
+    return d;
+  }
+  d.celsius = static_cast<float>(v);
+  d.action = d.celsius < threshold_c ? FrostAction::SKIP : FrostAction::FEED;
+  return d;
+}
+
+int compare_versions(const std::string &a, const std::string &b) {
+  const std::vector<std::string> pa = split(trim(a), '.');
+  const std::vector<std::string> pb = split(trim(b), '.');
+  for (size_t i = 0; i < std::max(pa.size(), pb.size()); i++) {
+    uint32_t va = 0;
+    uint32_t vb = 0;
+    if (i < pa.size() && !parse_uint(pa[i], va, 999999999))
+      va = 0;
+    if (i < pb.size() && !parse_uint(pb[i], vb, 999999999))
+      vb = 0;
+    if (va != vb)
+      return va < vb ? -1 : 1;
+  }
+  return 0;
+}
+
+UpdateWaitDecision decide_update_wait(const std::string &announced, const std::string &running,
+                                      const std::string &last_target, uint8_t attempts, uint8_t max_attempts) {
+  UpdateWaitDecision d;
+  const std::string target = trim(announced);
+  // Nothing announced, or not newer than what runs (also after a successful update): reset.
+  if (ha_value_missing(target) || compare_versions(target, running) <= 0)
+    return d;
+  d.target = target;
+  d.attempts = target == last_target ? attempts : 0;
+  if (d.attempts >= max_attempts) {
+    d.gave_up = true;
+    return d;
+  }
+  d.attempts++;
+  d.stay = true;
+  return d;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -946,13 +1074,6 @@ std::string config_to_json(const FeederConfig &c) {
   return buf;
 }
 
-std::optional<uint8_t> parse_feed_now(const std::string &payload) {
-  uint32_t n = 0;
-  if (!parse_uint(trim(payload), n, MAX_PORTIONS_PER_ENTRY) || n == 0)
-    return std::nullopt;
-  return static_cast<uint8_t>(n);
-}
-
 std::optional<int64_t> parse_pause_until(const std::string &payload, const TimeZone &tz) {
   std::string s = trim(payload);
   std::string lower;
@@ -982,99 +1103,15 @@ std::optional<int64_t> parse_pause_until(const std::string &payload, const TimeZ
   return local_to_utc(day, static_cast<int>(h * 3600 + mi * 60 + sec), tz);
 }
 
-std::optional<bool> parse_on_off(const std::string &payload) {
-  std::string s = trim(payload);
-  for (auto &c : s)
-    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-  if (s == "ON")
-    return true;
-  if (s == "OFF")
-    return false;
-  return std::nullopt;
-}
-
-std::optional<CalibrateRequest> parse_calibrate(const std::string &payload) {
-  CalibrateRequest req;
-  const std::string s = trim(payload);
-  uint32_t seconds = 0;
-  if (parse_uint(s, seconds, 60)) {
-    if (seconds == 0)
-      return std::nullopt;
-    req.run_ms = seconds * 1000;
-    return req;
-  }
-  auto json = parse_flat_json(s);
-  if (!json.has_value())
-    return std::nullopt;
-  for (const auto &kv : *json) {
-    double n = 0;
-    if (kv.first == "seconds") {
-      if (!get_number(kv.second, 1, 60, n))
-        return std::nullopt;
-      req.run_ms = static_cast<uint32_t>(n * 1000);
-    } else if (kv.first == "gain") {
-      auto g = kv.second.type == JsonValue::Type::STRING ? parse_gain(kv.second.string) : std::nullopt;
-      if (!g.has_value())
-        return std::nullopt;
-      req.gain = *g;
-    } else if (kv.first == "reverse") {
-      if (kv.second.type != JsonValue::Type::BOOL)
-        return std::nullopt;
-      req.reverse = kv.second.boolean;
-    } else {
-      return std::nullopt;
-    }
-  }
-  return req;
-}
-
-OtaDecision decide_ota(const std::string &payload, const std::string &running_md5, uint32_t vbat_load_cell_mv,
-                       uint32_t min_cell_mv) {
-  OtaDecision d;
-  auto json = parse_flat_json(payload);
-  if (!json.has_value()) {
-    d.error = "invalid JSON";
-    return d;
-  }
-  auto url = json->find("url");
-  auto md5 = json->find("md5");
-  if (url == json->end() || url->second.type != JsonValue::Type::STRING ||
-      (url->second.string.rfind("http://", 0) != 0 && url->second.string.rfind("https://", 0) != 0)) {
-    d.error = "url must start with http:// or https://";
-    return d;
-  }
-  if (md5 == json->end() || md5->second.type != JsonValue::Type::STRING || md5->second.string.size() != 32 ||
-      !std::all_of(md5->second.string.begin(), md5->second.string.end(),
-                   [](char c) { return std::isxdigit(static_cast<unsigned char>(c)); })) {
-    d.error = "md5 must be 32 hex characters";
-    return d;
-  }
-  if (json->size() != 2) {
-    d.error = "only url and md5 are allowed";
-    return d;
-  }
-  d.url = url->second.string;
-  d.md5 = md5->second.string;
-  for (auto &c : d.md5)
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  std::string running = running_md5;
-  for (auto &c : running)
-    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  if (d.md5 == running) {
-    d.action = OtaAction::SKIP_SAME;
-  } else if (vbat_load_cell_mv < min_cell_mv) {
-    d.action = OtaAction::SKIP_BATTERY;
-  } else {
-    d.action = OtaAction::FLASH;
-  }
-  return d;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Battery
 // ---------------------------------------------------------------------------------------------
 
 uint32_t per_cell_mv(uint32_t pack_mv, uint8_t cells) { return cells == 0 ? pack_mv : pack_mv / cells; }
+
+bool battery_low(uint32_t pack_mv, uint8_t cells, uint32_t low_cell_mv) {
+  return pack_mv > 0 && per_cell_mv(pack_mv, cells) < low_cell_mv;
+}
 
 float battery_percent(uint32_t pack_mv, uint8_t cells, uint32_t empty_cell_mv, uint32_t full_cell_mv) {
   if (full_cell_mv <= empty_cell_mv)

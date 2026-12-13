@@ -4,10 +4,15 @@
 esphome:
   name: voerautomaat-${device_name}
   friendly_name: ${friendly_name}
+  # ESPHome/HA security notice (2026-12): build releases with ESPHome >= 2026.11.3. The Device
+  # Builder add-on that the Update Manager compiles with runs 2026.11.3; the local check build may be
+  # older, hence no higher min_version here.
   min_version: 2026.10.0
   project:
     name: spl.voerautomaat
-    version: "1.0.0"
+    # Raise for every release and announce it in input_text.voerautomaat_firmware_versie: the board
+    # stays awake at its next check-in and the ESPHome Update Manager installs it (PLAN.md §3.6).
+    version: "2.0.0"
 
 esp32:
   variant: esp32c6
@@ -32,15 +37,16 @@ logger:
   hardware_uart: USB_SERIAL_JTAG
   level: INFO
 
-# No mDNS: the board talks MQTT to a fixed IP, mDNS does not cross the IoT VLAN and the native API
-# is not used. Saves the announcements on every wake. Network OTA/logs: use --device <ip>.
+# No mDNS: it does not cross the IoT VLAN, so Home Assistant adds the board by its fixed IP
+# (DHCP reservation). Saves the announcements on every wake. Network OTA/logs: use --device <ip>.
 mdns:
   disabled: true
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
-  # Wi-Fi only after feeding, on errors or for the daily sync (PLAN.md §3.3).
+  # Wi-Fi only after feeding, on errors, before a frost-checked feed or for the daily check-in
+  # (PLAN.md §3.3).
   enable_on_boot: false
   fast_connect: true
   reboot_timeout: 0s
@@ -51,30 +57,31 @@ wifi:
   # itself is inside the TPS7A2633 rating (500 mA, current limit >= 525 mA).
   output_power: ${wifi_output_power}
 
-mqtt:
-  broker: !secret mqtt_broker
-  username: !secret mqtt_username
-  password: !secret mqtt_password
-  topic_prefix: voerautomaat/${device_name}/state
-  discovery: true
-  discovery_retain: true
-  # No birth/will: entities must not flip to unavailable on every sleep. The heartbeat sensor
-  # (expire_after) shows whether the board is still alive.
-  birth_message: null
-  will_message: null
-  shutdown_message: null
+# Native API to Home Assistant (PLAN.md §3.1). Encrypted; the board reads the helpers of its package
+# (homeassistant_states) and resets the feed-now counter and the stay-awake flag
+# (homeassistant_services, needs "Allow the device to perform Home Assistant actions" in the
+# device's options in HA).
+api:
+  encryption:
+    key: !secret api_encryption_key
+  homeassistant_states: true
+  homeassistant_services: true
+  # Deep sleep: never reboot because no client is connected.
   reboot_timeout: 0s
-  log_topic: null
-
-http_request:
-  verify_ssl: false
-  timeout: 30s
 
 ota:
   - platform: esphome
     password: !secret ota_password
-  - platform: http_request
-    id: ota_http
+
+# Home Assistant's time sets the clock if SNTP fails (the board's own SNTP runs first).
+time:
+  - platform: homeassistant
+    id: ha_time
+
+binary_sensor:
+  # Connectivity sensor: the ESPHome Update Manager starts a pending install when it turns on.
+  - platform: status
+    name: Verbonden
 
 deep_sleep:
   id: deep_sleep_1
@@ -92,7 +99,15 @@ feeder:
   ntp_server: !secret ntp_server
   cells: ${cells}
   deep_sleep_id: deep_sleep_1
-  ota_http_id: ota_http
+  wifi_during_motor: ${wifi_during_motor}
+  home_assistant:
+    schedule: input_text.voerautomaat_${device_name}_schema
+    config: input_text.voerautomaat_${device_name}_config
+    pause_until: input_text.voerautomaat_${device_name}_pauze_tot
+    feed_request: input_text.voerautomaat_${device_name}_voeropdracht
+    feed_counter: input_number.voerautomaat_${device_name}_voer_nu
+    stay_awake: input_boolean.voerautomaat_${device_name}_wakker_blijven
+    firmware_version: input_text.voerautomaat_firmware_versie
   pins:
     in1: GPIO4
     in2: GPIO7
@@ -145,9 +160,14 @@ feeder:
     low_cell_mv: 1150
     ota_min_cell_mv: 1250
   timing:
-    sync_interval: 24h
+    sync_interval: ${sync_interval}
     max_late: 1h
-    stay_awake: 5min
+    stay_awake: 30min       # longest the stay-awake helper keeps the board awake
+    ha_connect_timeout: 60s
+    ha_states_timeout: 5s
+    update_wait: 15min      # time for the Update Manager to compile and upload
+    update_attempts: 2
+    first_boot: 10min       # until HA has connected once: time to add the device
   sensors:
     battery_voltage:
       name: Batterij
@@ -167,7 +187,6 @@ feeder:
       name: Porties laatste voeding
     heartbeat:
       name: Heartbeat
-      expire_after: 26h
     last_feed:
       name: Laatste voeding
     last_result:
@@ -180,15 +199,32 @@ feeder:
       name: Laatste sync
     schedule:
       name: Actief schema
-    schedule_checksum:
-      name: Schema checksum
-    config_checksum:
-      name: Config checksum
+    applied_schedule:
+      name: Schema toegepast
+    applied_config:
+      name: Config toegepast
+    applied_pause:
+      name: Pauze toegepast
+    feed_done:
+      name: Laatste voeropdracht
+    awake_reason:
+      name: Wakker voor
+    firmware_version:
+      name: Projectversie
+    last_awake:
+      name: Wektijd vorige keer
+    ha_connect_time:
+      name: Verbindtijd HA
     wake_reason:
       name: Wekreden
     clock_source:
       name: Klokbron
     calibration:
+      name: Meetrun resultaat
+  buttons:
+    sleep:
+      name: Ga slapen
+    calibrate:
       name: Meetrun
 
 sensor:

@@ -6,7 +6,7 @@ substitutions:
   timezone: "CET-1CEST,M3.5.0,M10.5.0/3"
   cells: "4"
   battery_empty_cell_mv: "950"
-  default_schedule: "09:00,1,/2"
+  default_schedule: "sunrise+15,1,/3"   # winter: every 3 days at sunrise + 15 min
   sensor_type: ir_pair
   com_to_vcc: "false"             # measured 2026-12-11: COM (black) is the IR LED cathode, JP2 at GND
   edges_per_portion: "1"          # revolutions per portion (one slot per revolution)
@@ -21,7 +21,19 @@ substitutions:
   gain: mid                       # measured 2026-12-11: 44-46 mA running, start limited at ITRIP ~300 mA
   max_portions_per_day: "3"       # overfeeding fish is worse than a missed feed
   current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
+  wifi_during_motor: "true"           # Wi-Fi is up anyway (frost check first); saves a reconnect
+  sync_interval: 24h              # check-in without a feed (settings, update, feed-now)
   wifi_output_power: 17dB         # TX power cap, see common/feeder.yaml; current to be measured
 
 packages:
   common: !include common/feeder.yaml
+
+# Pond only: sunrise-relative schedule entries and the frost check. Location in secrets.yaml.
+feeder:
+  location:
+    latitude: !secret latitude
+    longitude: !secret longitude
+  home_assistant:
+    # Template sensor Tom makes in HA from the soil temperature (10 cm) of the weather station.
+    frost_temperature: sensor.voerautomaat_vis_bodemtemperatuur
+    frost_below: 0.0
