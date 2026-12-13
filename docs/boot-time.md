@@ -58,3 +58,12 @@ Een seriële logger die de USB-poort opent zodra die na het wekken verschijnt, r
 wekbeurt werd dan een koude start ("Wekreden" `reset`, Heartbeat steeds 1, RTC-tellers leeg). Meet
 deep-sleep-wakes daarom zonder de poort te openen (alleen kijken wanneer hij verschijnt en
 verdwijnt) en lees de tijden uit de HA-sensors "Wektijd vorige keer" en "Verbindtijd HA".
+
+## Update via de ESPHome Update Manager (2026-12-13)
+
+2.1.0 in de Device Builder gezet (`deploy-device-builder.sh`, nu met `voerautomaat-kat.yaml`; secret
+`voerautomaat_ha_host` toegevoegd aan de `secrets.yaml` van de Device Builder) en aangekondigd in
+`input_text.voerautomaat_firmware_versie`. De kat (nog 2.0.2) bleef bij zijn volgende check-in
+(18:28) wakker; de Update Manager compileerde met ESPHome 2026.11.3 en installeerde via OTA. Om
+18:30:41 meldde het bord "Projectversie" 2.1.0, verbond HA 0,064 s na wifi en ging slapen tot de
+voeding van 22:30. In totaal ~2,5 min wakker. De vis neemt 2.1.0 over bij zijn volgende check-in.
