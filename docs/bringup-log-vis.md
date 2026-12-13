@@ -197,6 +197,16 @@ config hash 0x4c9bff28. Het bord bleef na het flashen in de ROM-bootloader (rese
 na RST door Tom startte de app. Eerste check-in zonder packages in HA: alle helpers gemeld als
 ontbrekend (`ha_waarde_ontbreekt`), zoals verwacht.
 
+HA-deploy 2026-12-13 ~15:15 (op verzoek van Tom, via `ssh tom-haos1` en de HA-API): oude package bewaard
+als `/config/voerautomaat_vis.yaml.bak-20261213-mqtt`; `voerautomaat_vis.yaml` en
+`voerautomaat_algemeen.yaml` naar `/config/packages/`; `ha core check` ok; input_text, input_number,
+input_boolean, automation, template en script herladen (geen herstart). Vier verweesde entries van het
+MQTT-package verwijderd (twee automations, het feed-now-script, de sensor "schema aangekomen"); de
+nieuwe automation "gemist contact" kreeg daardoor eerst `_2` en is hernoemd. Template-helper
+`sensor.voerautomaat_vis_bodemtemperatuur` gemaakt in de UI (7,4 °C). Startwaarden: schema
+`sunrise+15,1,/3`, config `{}`, pauze `0`, firmware versie `2.0.0`. Daarna stond "instellingen
+toegepast" op `nee` (config en pauze nog niet bij het slapende bord).
+
 ## Wijzigingen in `firmware/vis.yaml`
 
 | Datum | Instelling | Was (aanname) | Wordt | Op grond van |
