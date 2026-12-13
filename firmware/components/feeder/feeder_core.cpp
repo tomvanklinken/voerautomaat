@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1125,6 +1126,57 @@ float battery_percent(uint32_t pack_mv, uint8_t cells, uint32_t empty_cell_mv, u
 // ---------------------------------------------------------------------------------------------
 // Portion runner
 // ---------------------------------------------------------------------------------------------
+
+const char *fault_phase_name(FaultPhase phase) {
+  switch (phase) {
+    case FaultPhase::POWER_UP:
+      return "opstart";
+    case FaultPhase::SOFT_START:
+      return "zacht starten";
+    case FaultPhase::RUN:
+      return "draaien";
+    case FaultPhase::REVERSE:
+      return "achteruit";
+    case FaultPhase::BRAKE:
+      return "remmen";
+  }
+  return "?";
+}
+
+void fault_log_sample(FaultLog &log, bool low, uint8_t portion, uint32_t ms, FaultPhase phase) {
+  if (low) {
+    log.samples_low++;
+    if (!log.low) {
+      if (log.events < UINT16_MAX)
+        log.events++;
+      if (!log.any) {
+        log.any = true;
+        log.first_portion = portion;
+        log.first_ms = ms;
+        log.first_phase = phase;
+        log.first_open = true;
+      }
+    }
+  } else if (log.first_open) {
+    // The first event ends at the first high sample; measured within the same portion only.
+    if (portion == log.first_portion && ms >= log.first_ms)
+      log.first_low_ms = ms - log.first_ms;
+    log.first_open = false;
+  }
+  if (log.first_open && low && portion == log.first_portion && ms >= log.first_ms)
+    log.first_low_ms = ms - log.first_ms;
+  log.low = low;
+}
+
+std::string format_fault_log(const FaultLog &log) {
+  if (!log.any)
+    return "geen";
+  char buf[128];
+  snprintf(buf, sizeof(buf), "portie %u, %" PRIu32 " ms, %s, %s%" PRIu32 " ms laag; %u keer, %" PRIu32 " metingen",
+           log.first_portion, log.first_ms, fault_phase_name(log.first_phase), log.first_open ? ">= " : "",
+           log.first_low_ms, log.events, log.samples_low);
+  return buf;
+}
 
 const char *result_name(PortionResult result) {
   switch (result) {

@@ -339,6 +339,29 @@ uint32_t per_cell_mv(uint32_t pack_mv, uint8_t cells);
 // Rest voltage below the per-cell warning level (reported as batterij_laag, finding V12).
 bool battery_low(uint32_t pack_mv, uint8_t cells, uint32_t low_cell_mv);
 
+// Diagnostics for the DRV8213 nFAULT pin (V30). nFAULT only goes low on OCP, TSD or VCC UVLO
+// (SLVSGV9 §8.4.4); this records when it was seen, so a power-up artefact can be told apart from a
+// real overcurrent. Purely informative: it does not change how the motor is driven.
+enum class FaultPhase : uint8_t { POWER_UP, SOFT_START, RUN, REVERSE, BRAKE };
+const char *fault_phase_name(FaultPhase phase);
+
+struct FaultLog {
+  bool any{false};            // nFAULT seen low at least once
+  bool low{false};            // last sample
+  uint16_t events{0};         // high-to-low transitions (the first sample counts if it is low)
+  uint32_t samples_low{0};
+  uint8_t first_portion{0};   // 1-based
+  uint32_t first_ms{0};       // ms since the start of that portion
+  FaultPhase first_phase{FaultPhase::POWER_UP};
+  uint32_t first_low_ms{0};   // how long the first event lasted (until the next high sample)
+  bool first_open{false};     // the first event has not ended yet
+};
+
+// Record one nFAULT sample. `ms` counts from the start of the portion (0 for the power-up sample).
+void fault_log_sample(FaultLog &log, bool low, uint8_t portion, uint32_t ms, FaultPhase phase);
+// Short Dutch text for Home Assistant, at most ~100 characters; "geen" when nothing was seen.
+std::string format_fault_log(const FaultLog &log);
+
 // ---------------------------------------------------------------------------------------------
 // Motor state machine for one portion (PLAN.md §3.4)
 // ---------------------------------------------------------------------------------------------

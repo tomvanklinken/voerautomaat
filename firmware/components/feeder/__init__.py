@@ -209,6 +209,7 @@ TEXT_DEFS = {
     "wake_reason": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "clock_source": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
     "calibration": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
+    "driver_fault": dict(entity_category=ENTITY_CATEGORY_DIAGNOSTIC),
 }
 SENSOR_SETTERS = {
     "battery_voltage": "set_battery_voltage_sensor",
@@ -239,6 +240,7 @@ TEXT_SETTERS = {
     "wake_reason": "set_wake_reason_text",
     "clock_source": "set_clock_source_text",
     "calibration": "set_calibration_text",
+    "driver_fault": "set_driver_fault_text",
 }
 
 SENSORS_SCHEMA = cv.Schema(

@@ -502,6 +502,12 @@ void FeederComponent::start_feeding_(uint32_t portions, const char *source) {
   this->set_current_limit_(this->state_.config.current_limit);
   this->power_aux_(true);
   this->sensor_power_(true);
+  // nFAULT once before the first motor command: low here is the driver still powering up, not an
+  // overcurrent (diagnostics only, V30).
+  this->fault_log_ = FaultLog();
+  this->fault_log_valid_ = true;
+  this->portion_index_ = 1;
+  fault_log_sample(this->fault_log_, !this->fault_->digital_read(), 1, 0, FaultPhase::POWER_UP);
   this->vbat_load_mv_ = UINT32_MAX;
   this->last_peak_ma_ = 0;
   this->last_avg_ma_ = 0;
@@ -511,10 +517,22 @@ void FeederComponent::start_feeding_(uint32_t portions, const char *source) {
   PortionLimits lim;
   lim.battery_guard_mv = std::max<uint32_t>(3050, this->state_.config.motor_vbat_min_cell_mv * this->cells_);
   rtc_motor_running = 1;
-  this->runner_.start(this->state_.config, lim, millis());
+  this->portion_start_ms_ = millis();
+  this->runner_.start(this->state_.config, lim, this->portion_start_ms_);
   this->high_freq_.start();
   this->phase_ = Phase::FEEDING;
   this->phase_start_ms_ = millis();
+}
+
+// Diagnostics only: classify the motor phase of an nFAULT sample (V30).
+void FeederComponent::sample_fault_(bool low, Drive drive, uint32_t now_ms) {
+  const uint32_t ms = now_ms - this->portion_start_ms_;
+  FaultPhase phase = FaultPhase::BRAKE;
+  if (drive == Drive::FORWARD)
+    phase = ms < this->state_.config.ramp_ms ? FaultPhase::SOFT_START : FaultPhase::RUN;
+  else if (drive == Drive::REVERSE)
+    phase = FaultPhase::REVERSE;
+  fault_log_sample(this->fault_log_, low, this->portion_index_, ms, phase);
 }
 
 void FeederComponent::loop_feeding_() {
@@ -523,8 +541,11 @@ void FeederComponent::loop_feeding_() {
   const uint32_t ma = this->read_current_ma_();
   MotorCommand cmd = this->runner_.update(now, ma, vbat, this->edges_);
   this->motor_drive_(cmd.drive, cmd.duty_permille);
-  // nFAULT (open drain, pulled up to SW3V3): OCP/TSD. The driver retries by itself; report it.
-  if (!this->fault_seen_ && !this->fault_->digital_read()) {
+  // nFAULT (open drain, pulled up to SW3V3): OCP, TSD or VCC UVLO (SLVSGV9 §8.4.4). The driver
+  // retries by itself; report it, and record when it happened (diagnostics, V30).
+  const bool fault_low = !this->fault_->digital_read();
+  this->sample_fault_(fault_low, cmd.drive, now);
+  if (!this->fault_seen_ && fault_low) {
     this->fault_seen_ = true;
     this->record_error_("driver_fout");
   }
@@ -532,6 +553,7 @@ void FeederComponent::loop_feeding_() {
     return;
 
   this->motor_drive_(Drive::BRAKE, 0);
+  this->sample_fault_(!this->fault_->digital_read(), Drive::BRAKE, millis());
   this->last_peak_ma_ = std::max(this->last_peak_ma_, this->runner_.peak_ma());
   this->last_avg_ma_ = this->runner_.average_ma();
   this->last_run_ms_ = this->runner_.run_ms();
@@ -550,10 +572,13 @@ void FeederComponent::loop_feeding_() {
   }
   if (this->pending_portions_ > 0) {
     delay(150);  // short brake between portions
+    this->sample_fault_(!this->fault_->digital_read(), Drive::BRAKE, millis());
     this->edges_ = 0;
     PortionLimits lim;
     lim.battery_guard_mv = std::max<uint32_t>(3050, this->state_.config.motor_vbat_min_cell_mv * this->cells_);
-    this->runner_.start(this->state_.config, lim, millis());
+    this->portion_index_++;
+    this->portion_start_ms_ = millis();
+    this->runner_.start(this->state_.config, lim, this->portion_start_ms_);
     return;
   }
   // Done: coast (driver auto-sleeps), unpower the driver and the sensor.
@@ -564,6 +589,8 @@ void FeederComponent::loop_feeding_() {
   this->high_freq_.stop();
   ESP_LOGI(TAG, "Feeding done: %" PRIu32 "/%" PRIu32 " ok, last result %s", this->portions_done_,
            this->portions_this_run_, this->last_result_str_.c_str());
+  if (this->fault_log_.any)
+    ESP_LOGW(TAG, "nFAULT: %s", format_fault_log(this->fault_log_).c_str());
   this->after_motor_();
 }
 
@@ -1049,6 +1076,8 @@ void FeederComponent::publish_states_() {
   if (this->clock_source_ != nullptr)
     this->clock_source_->publish_state(rtc_clk_slow_src_get() == SOC_RTC_SLOW_CLK_SRC_XTAL32K ? "kristal"
                                                                                                : "intern_rc");
+  if (this->driver_fault_text_ != nullptr && this->fault_log_valid_)
+    this->driver_fault_text_->publish_state(format_fault_log(this->fault_log_));
   if (this->calibration_ != nullptr && !this->calibration_json_.empty())
     this->calibration_->publish_state(this->calibration_json_);
   if (this->last_awake_ != nullptr && rtc_last_awake_ms > 0)

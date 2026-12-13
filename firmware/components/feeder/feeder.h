@@ -167,6 +167,7 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   void set_wake_reason_text(text_sensor::TextSensor *s) { wake_reason_ = s; }
   void set_clock_source_text(text_sensor::TextSensor *s) { clock_source_ = s; }
   void set_calibration_text(text_sensor::TextSensor *s) { calibration_ = s; }
+  void set_driver_fault_text(text_sensor::TextSensor *s) { driver_fault_text_ = s; }
 
   // --- component ---
   float get_setup_priority() const override { return setup_priority::LATE; }
@@ -198,6 +199,7 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   // flow
   void start_feeding_(uint32_t portions, const char *source);
   void loop_feeding_();
+  void sample_fault_(bool low, feeder_core::Drive drive, uint32_t now_ms);
   void start_calibration_(const feeder_core::CalibrateRequest &req);
   void loop_calibration_();
   void after_motor_();
@@ -295,6 +297,7 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   text_sensor::TextSensor *wake_reason_{nullptr};
   text_sensor::TextSensor *clock_source_{nullptr};
   text_sensor::TextSensor *calibration_{nullptr};
+  text_sensor::TextSensor *driver_fault_text_{nullptr};
 
   // runtime
   PersistentState state_;
@@ -343,6 +346,11 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   uint32_t stay_flag_since_ms_{0};
   uint32_t update_wait_since_ms_{0};
   bool fault_seen_{false};
+  // nFAULT diagnostics of this wake's feed (V30); only published when the motor ran.
+  feeder_core::FaultLog fault_log_;
+  bool fault_log_valid_{false};
+  uint8_t portion_index_{0};       // 1-based portion of this feed
+  uint32_t portion_start_ms_{0};
   // measurements
   uint32_t vbat_rest_mv_{0};
   uint32_t vbat_load_mv_{0};

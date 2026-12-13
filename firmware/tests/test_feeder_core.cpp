@@ -938,6 +938,63 @@ TEST(update_wait_rules) {
   CHECK_EQ(d.attempts, 1);
 }
 
+TEST(fault_log_none) {
+  FaultLog log;
+  fault_log_sample(log, false, 1, 0, FaultPhase::POWER_UP);
+  fault_log_sample(log, false, 1, 10, FaultPhase::RUN);
+  CHECK(!log.any);
+  CHECK_STR(format_fault_log(log), "geen");
+}
+
+TEST(fault_log_power_up_artefact) {
+  // Low right after the driver supply comes up, high from the next sample on.
+  FaultLog log;
+  fault_log_sample(log, true, 1, 0, FaultPhase::POWER_UP);
+  fault_log_sample(log, true, 1, 1, FaultPhase::SOFT_START);
+  fault_log_sample(log, false, 1, 3, FaultPhase::SOFT_START);
+  fault_log_sample(log, false, 1, 500, FaultPhase::RUN);
+  CHECK(log.any);
+  CHECK_EQ(log.events, 1);
+  CHECK_EQ(log.samples_low, 2u);
+  CHECK_EQ(log.first_portion, 1);
+  CHECK_EQ(log.first_ms, 0u);
+  CHECK(log.first_phase == FaultPhase::POWER_UP);
+  CHECK_EQ(log.first_low_ms, 3u);
+  CHECK_STR(format_fault_log(log), "portie 1, 0 ms, opstart, 3 ms laag; 1 keer, 2 metingen");
+}
+
+TEST(fault_log_counts_events_and_keeps_the_first) {
+  FaultLog log;
+  fault_log_sample(log, false, 1, 0, FaultPhase::POWER_UP);
+  fault_log_sample(log, true, 1, 15900, FaultPhase::BRAKE);
+  fault_log_sample(log, false, 1, 15902, FaultPhase::BRAKE);
+  fault_log_sample(log, true, 2, 40, FaultPhase::SOFT_START);  // second event, other portion
+  fault_log_sample(log, true, 2, 41, FaultPhase::SOFT_START);
+  fault_log_sample(log, false, 2, 45, FaultPhase::SOFT_START);
+  CHECK_EQ(log.events, 2);
+  CHECK_EQ(log.samples_low, 3u);
+  CHECK_EQ(log.first_portion, 1);
+  CHECK_EQ(log.first_ms, 15900u);
+  CHECK(log.first_phase == FaultPhase::BRAKE);
+  CHECK_EQ(log.first_low_ms, 2u);
+  CHECK_STR(format_fault_log(log), "portie 1, 15900 ms, remmen, 2 ms laag; 2 keer, 3 metingen");
+}
+
+TEST(fault_log_still_low_at_the_end) {
+  FaultLog log;
+  fault_log_sample(log, true, 3, 120, FaultPhase::RUN);
+  fault_log_sample(log, true, 3, 130, FaultPhase::RUN);
+  CHECK(log.first_open);
+  CHECK_EQ(log.first_low_ms, 10u);
+  CHECK_STR(format_fault_log(log), "portie 3, 120 ms, draaien, >= 10 ms laag; 1 keer, 2 metingen");
+  CHECK(format_fault_log(log).size() <= 100);
+}
+
+TEST(fault_phase_names) {
+  CHECK_STR(fault_phase_name(FaultPhase::REVERSE), "achteruit");
+  CHECK_STR(fault_phase_name(FaultPhase::RUN), "draaien");
+}
+
 TEST(battery_low_warning) {
   CHECK(battery_low(4390, 4, 1150));   // 1097 mV/cell (V12: was not reported)
   CHECK(!battery_low(6000, 4, 1150));
