@@ -12,7 +12,7 @@ esphome:
     name: spl.voerautomaat
     # Raise for every release and announce it in input_text.voerautomaat_firmware_versie: the board
     # stays awake at its next check-in and the ESPHome Update Manager installs it (PLAN.md §3.6).
-    version: "2.0.0"
+    version: "2.0.1"
 
 esp32:
   variant: esp32c6
@@ -63,7 +63,7 @@ wifi:
 # device's options in HA).
 api:
   encryption:
-    key: !secret api_encryption_key
+    key: !secret voerautomaat_api_encryption_key
   homeassistant_states: true
   homeassistant_services: true
   # Deep sleep: never reboot because no client is connected.
@@ -71,7 +71,7 @@ api:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    password: !secret voerautomaat_ota_password
 
 # Home Assistant's time sets the clock if SNTP fails (the board's own SNTP runs first).
 time:
@@ -96,7 +96,7 @@ feeder:
   id: feeder_1
   device_name: ${device_name}
   timezone: ${timezone}
-  ntp_server: !secret ntp_server
+  ntp_server: !secret voerautomaat_ntp_server
   cells: ${cells}
   deep_sleep_id: deep_sleep_1
   wifi_during_motor: ${wifi_during_motor}

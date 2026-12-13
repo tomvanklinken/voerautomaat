@@ -31,8 +31,8 @@ packages:
 # Pond only: sunrise-relative schedule entries and the frost check. Location in secrets.yaml.
 feeder:
   location:
-    latitude: !secret latitude
-    longitude: !secret longitude
+    latitude: !secret voerautomaat_latitude
+    longitude: !secret voerautomaat_longitude
   home_assistant:
     # Template sensor Tom makes in HA from the soil temperature (10 cm) of the weather station.
     frost_temperature: sensor.voerautomaat_vis_bodemtemperatuur

@@ -4,5 +4,5 @@
 # vis.yaml / kat.yaml under packages: `ha_dial: !include common/ha_dial.yaml`.
 api:
   outgoing_connection:
-    host: !secret ha_host
+    host: !secret voerautomaat_ha_host
     delay: 0s

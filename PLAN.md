@@ -219,7 +219,7 @@ Pinnummering, elektrische pinout en firmware zijn ongewijzigd ten opzichte van d
 
 ### 3.1 Communicatie: native API (sinds 2026-12-13, was MQTT)
 
-Elke automaat is een eigen ESPHome-apparaat in HA, met de native API (versleuteld, `api_encryption_key`
+Elke automaat is een eigen ESPHome-apparaat in HA, met de native API (versleuteld, `voerautomaat_api_encryption_key`
 uit `secrets.yaml`). Tot 2026-12-13 was dat MQTT; Tom vond dat net niet lekker werken en OTA via
 `http_request` onhandig. De oude reden voor MQTT blijft wel gelden: mDNS komt niet over het
 IoT-VLAN, dus HA vindt het bord niet vanzelf.

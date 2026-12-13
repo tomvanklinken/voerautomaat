@@ -117,9 +117,11 @@ esphome compile kat.yaml
 esphome run kat.yaml                   # eerste keer via USB-C
 ```
 
-Nieuwe secrets sinds de native API (zie `secrets.yaml.example`): `api_encryption_key`
-(`openssl rand -base64 32`), `latitude` en `longitude` (alleen vis, voor zonsopgang) en `ha_host`
-(alleen met `common/ha_dial.yaml`). `mqtt_*` vervalt.
+Secrets sinds de native API (zie `secrets.yaml.example`), met het voorvoegsel `voerautomaat_` omdat
+de Device Builder één `secrets.yaml` deelt met andere apparaten: `voerautomaat_api_encryption_key`
+(`openssl rand -base64 32`), `voerautomaat_ota_password`, `voerautomaat_ntp_server`,
+`voerautomaat_latitude` en `voerautomaat_longitude` (alleen vis, voor zonsopgang) en
+`voerautomaat_ha_host` (alleen met `common/ha_dial.yaml`). `mqtt_*` vervalt.
 
 Belangrijkste instellingen (substitutions in `kat.yaml` / `vis.yaml`, later aan te passen via de
 config-helper in HA zonder te flashen):
