@@ -1,3 +1,8 @@
+# Device file for the ESPHome Device Builder (/config/esphome/voerautomaat-kat.yaml, put there by
+# deploy-device-builder.sh): everything that differs per feeder is here, the shared part comes from
+# GitHub. Settings changed in the Device Builder: copy them back to this file. Secrets come from the
+# Device Builder's secrets.yaml (see secrets.yaml.example). USB build: esphome run kat-local.yaml.
+#
 # Cat feeder: 3 C cells, microswitch on the drum, several feeds per day.
 substitutions:
   device_name: kat
@@ -28,5 +33,12 @@ substitutions:
   wifi_bssid: !secret voerautomaat_wifi_bssid   # preferred AP (house); secret: a BSSID locates the house
 
 packages:
-  common: !include common/feeder.yaml
-  ha_dial: !include common/ha_dial.yaml   # the board dials HA itself (docs/boot-time.md)
+  # Shared part (pins, sensors, Wi-Fi, API, deep sleep, the feeder component) from GitHub. refresh
+  # 0s: every build fetches main, so a release is built from what was pushed.
+  voerautomaat:
+    url: https://github.com/tomvanklinken/voerautomaat
+    ref: main
+    files:
+      - firmware/common/feeder.yaml
+      - firmware/common/ha_dial.yaml   # the board dials HA itself (docs/boot-time.md)
+    refresh: 0s

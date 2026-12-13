@@ -1,6 +1,7 @@
 # USB build of vis.yaml with the feeder component from this checkout instead of GitHub:
 #   esphome run vis-local.yaml
-# The local source below is loaded after the GitHub one from common/feeder.yaml and wins.
+# The local source below is loaded after the GitHub one and wins. The shared YAML
+# (common/feeder.yaml, common/ha_dial.yaml) still comes from GitHub main.
 packages:
   device: !include vis.yaml
 

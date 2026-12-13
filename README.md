@@ -116,9 +116,13 @@ tests/run_tests.sh                     # host-tests van de pure C++-kern
 esphome run kat-local.yaml             # via USB-C, met de component uit deze checkout
 ```
 
-`kat.yaml` en `vis.yaml` halen de `feeder`-component van GitHub (`main`); zo bouwt de ESPHome Device
-Builder ze rechtstreeks uit deze repository (`firmware/device-builder/`, net als de DBH's). Voor een
-USB-build van lokale wijzigingen zijn er `kat-local.yaml` en `vis-local.yaml`.
+`kat.yaml` en `vis.yaml` zijn de apparaatbestanden van de ESPHome Device Builder, net als bij de
+DBH's: alles wat per automaat verschilt (IP, voorkeurs-AP, schema, motor- en sensorinstellingen, bij
+de vis locatie en vorst) staat erin; het gedeelde deel (`common/feeder.yaml`, `common/ha_dial.yaml`)
+en de `feeder`-component halen ze van GitHub (`main`). `deploy-device-builder.sh` zet ze neer als
+`voerautomaat-kat.yaml` / `voerautomaat-vis.yaml`; pas je daar iets aan, kopieer het dan terug. Voor
+een USB-build met de component uit deze checkout zijn er `kat-local.yaml` en `vis-local.yaml` (de
+gedeelde YAML komt dan nog steeds van GitHub).
 
 Secrets sinds de native API (zie `secrets.yaml.example`), met het voorvoegsel `voerautomaat_` omdat
 de Device Builder één `secrets.yaml` deelt met andere apparaten: `voerautomaat_api_encryption_key`

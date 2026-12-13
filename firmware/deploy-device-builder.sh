@@ -1,8 +1,10 @@
 #!/bin/sh
-# Put the two device files of device-builder/ in the ESPHome Device Builder in Home Assistant. They
-# point to firmware/kat.yaml and firmware/vis.yaml on GitHub (main), so the Device Builder and the
-# ESPHome Update Manager build straight from the repository (PLAN.md §3.6). Only needed once, or
-# when a device file changes; a release itself is a push to main.
+# Put kat.yaml and vis.yaml in the ESPHome Device Builder in Home Assistant as
+# voerautomaat-kat.yaml and voerautomaat-vis.yaml. They hold everything that differs per feeder and
+# take the shared part from GitHub (main), so the Device Builder and the ESPHome Update Manager build
+# straight from the repository (PLAN.md §3.6). Run it when a device setting changes here; a change of
+# the shared part or the component is just a push to main. This overwrites the Device Builder copies:
+# copy settings changed there back to this repository first.
 #
 # Secrets are NOT copied: the Device Builder has its own secrets.yaml (shared with other devices)
 # that holds the voerautomaat_* and wifi_* keys.
@@ -11,7 +13,10 @@
 set -eu
 host="${1:-tom-haos1}"
 dest=/mnt/data/supervisor/homeassistant/esphome
-cd "$(dirname "$0")/device-builder"
+cd "$(dirname "$0")"
 
-tar -cf - voerautomaat-kat.yaml voerautomaat-vis.yaml \
+tar -cf - \
+  -s '|^kat.yaml$|voerautomaat-kat.yaml|' \
+  -s '|^vis.yaml$|voerautomaat-vis.yaml|' \
+  kat.yaml vis.yaml \
   | ssh "$host" "cd $dest && tar -xf - && ls -l voerautomaat-*.yaml"

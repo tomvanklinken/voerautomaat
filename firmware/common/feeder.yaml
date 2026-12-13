@@ -32,10 +32,10 @@ esp32:
       CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP: y
       CONFIG_BOOTLOADER_LOG_LEVEL_ERROR: y
 
-# The feeder component comes from GitHub, so the ESPHome Device Builder can build kat.yaml and
-# vis.yaml straight from the repository (device-builder/). refresh 0s: every build fetches main, so a
-# release is built from what was pushed. For a USB build of local changes use kat-local.yaml /
-# vis-local.yaml: their local source is loaded last and wins.
+# This file and the feeder component come from GitHub (kat.yaml / vis.yaml load them as a remote
+# package), so the ESPHome Device Builder builds straight from the repository. refresh 0s: every
+# build fetches main, so a release is built from what was pushed. For a USB build of local component
+# changes use kat-local.yaml / vis-local.yaml: their local source is loaded last and wins.
 external_components:
   - source:
       type: git
