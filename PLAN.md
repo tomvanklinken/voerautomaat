@@ -387,7 +387,7 @@ De bouw stopt na M2 voor review; een layout maken op een ongecontroleerd schema 
   voorraad.
 
 **M2 – Firmware**
-- Component, YAML's, unit-tests, HA-package (`homeassistant/voerautomaat.yaml`: input_text,
+- Component, YAML's, unit-tests, HA-packages (`homeassistant/voerautomaat_kat.yaml` en `_vis.yaml`: input_text,
   automation voor retained publish, sync-status, meldingen bij fout en gemiste heartbeat).
 - Klaar als: unit-tests groen, beide configs compileren, HA-package valideert als YAML.
 
@@ -410,7 +410,7 @@ en bekende beperkingen; `docs/bringup.md`)
 PLAN.md  README.md
 hardware/    KiCad-project, scripts/, lib/ (LCSC-onderdelen), fab/
 firmware/    common/feeder.yaml, kat.yaml, vis.yaml, components/feeder/, tests/, secrets.yaml.example
-homeassistant/voerautomaat.yaml
+homeassistant/voerautomaat_kat.yaml, voerautomaat_vis.yaml
 docs/        datasheet-notes.md, schematic.pdf, power-budget.md, bringup.md
 ```
 

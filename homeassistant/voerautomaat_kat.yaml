@@ -1,6 +1,8 @@
-# Home Assistant package for the feeder controllers (PLAN.md §3.2, §3.5).
+# Home Assistant package for the cat feeder "kat" (PLAN.md §3.2, §3.5). Not deployed yet.
 # Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages
-# and copy this file to packages/voerautomaat.yaml.
+# and copy this file to /config/packages/voerautomaat_kat.yaml. The fish feeder has its own
+# package, voerautomaat_vis.yaml; review the fixes there (no `initial` on the schedule, no publish
+# at HA start) before deploying this one.
 #
 # The boards create their own entities through MQTT discovery (prefix voerautomaat_<name>_...).
 # Check the entity ids below against Settings > Entities after the first sync; they follow the
@@ -21,33 +23,14 @@ input_text:
     max: 255
     initial: "{}"
     icon: mdi:cog
-  voerautomaat_vis_schedule:
-    name: Voerautomaat Vis schema
-    max: 255
-    initial: "09:00,1,/2"
-    icon: mdi:calendar-clock
-  voerautomaat_vis_config:
-    name: Voerautomaat Vis config (JSON)
-    max: 255
-    initial: "{}"
-    icon: mdi:cog
-
 input_datetime:
   voerautomaat_kat_pause_until:
     name: Voerautomaat Kat pauze tot
     has_date: true
     has_time: true
-  voerautomaat_vis_pause_until:
-    name: Voerautomaat Vis pauze tot
-    has_date: true
-    has_time: true
-
 input_boolean:
   voerautomaat_kat_ota_mode:
     name: Voerautomaat Kat wakker blijven voor OTA
-  voerautomaat_vis_ota_mode:
-    name: Voerautomaat Vis wakker blijven voor OTA
-
 automation:
   - id: voerautomaat_kat_publish_schedule
     alias: Voerautomaat Kat schedule klaarzetten (retained)
@@ -139,97 +122,6 @@ automation:
             Al meer dan 26 uur geen contact (laatste sync
             {{ states('sensor.voerautomaat_kat_laatste_sync') }}). Batterij leeg, wifi weg of
             geen geldige klok na een batterijwissel?
-  - id: voerautomaat_vis_publish_schedule
-    alias: Voerautomaat Vis schedule klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_text.voerautomaat_vis_schedule
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/schedule
-          payload: "{{ states('input_text.voerautomaat_vis_schedule') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_vis_publish_config
-    alias: Voerautomaat Vis config klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_text.voerautomaat_vis_config
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/config
-          payload: "{{ states('input_text.voerautomaat_vis_config') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_vis_publish_pause_until
-    alias: Voerautomaat Vis pause_until klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_datetime.voerautomaat_vis_pause_until
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/pause_until
-          payload: "{{ states('input_datetime.voerautomaat_vis_pause_until') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_vis_publish_ota_mode
-    alias: Voerautomaat Vis ota_mode klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_boolean.voerautomaat_vis_ota_mode
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/ota_mode
-          payload: "{{ 'ON' if is_state('input_boolean.voerautomaat_vis_ota_mode', 'on') else 'OFF' }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_vis_error
-    alias: Voerautomaat Vis fout melden
-    triggers:
-      - trigger: state
-        entity_id: sensor.voerautomaat_vis_fout
-    conditions:
-      - condition: template
-        value_template: "{{ trigger.to_state.state not in ['geen', 'unknown', 'unavailable', ''] }}"
-    actions:
-      - action: persistent_notification.create
-        data:
-          notification_id: voerautomaat_vis_error
-          title: Voerautomaat Vis
-          message: "Fout: {{ trigger.to_state.state }} (laatste voeding {{ states('sensor.voerautomaat_vis_laatste_voeding') }})"
-  - id: voerautomaat_vis_heartbeat
-    alias: Voerautomaat Vis gemiste heartbeat
-    triggers:
-      - trigger: state
-        entity_id: sensor.voerautomaat_vis_heartbeat
-        to: unavailable
-        for: "00:10:00"
-    actions:
-      - action: persistent_notification.create
-        data:
-          notification_id: voerautomaat_vis_heartbeat
-          title: Voerautomaat Vis
-          message: >-
-            Al meer dan 26 uur geen contact (laatste sync
-            {{ states('sensor.voerautomaat_vis_laatste_sync') }}). Batterij leeg, wifi weg of
-            geen geldige klok na een batterijwissel?
-
 script:
   voerautomaat_kat_feed_now:
     alias: Voerautomaat Kat extra voeren
@@ -287,63 +179,6 @@ script:
           payload: '{"url":"{{ url }}","md5":"{{ md5 }}"}'
           qos: 1
           retain: true
-  voerautomaat_vis_feed_now:
-    alias: Voerautomaat Vis extra voeren
-    fields:
-      portions:
-        name: Porties
-        default: 1
-        selector:
-          number:
-            min: 1
-            max: 5
-    sequence:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/feed_now
-          payload: "{{ portions | int(1) }}"
-          qos: 1
-          retain: true
-  voerautomaat_vis_calibrate:
-    alias: Voerautomaat Vis meetrun
-    fields:
-      seconds:
-        default: 5
-        selector:
-          number:
-            min: 1
-            max: 30
-      gain:
-        default: low
-        selector:
-          select:
-            options: [low, mid, high]
-    sequence:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/calibrate
-          payload: '{"seconds":{{ seconds | int(5) }},"gain":"{{ gain }}"}'
-          qos: 1
-          retain: true
-  voerautomaat_vis_ota:
-    alias: Voerautomaat Vis firmware klaarzetten
-    fields:
-      url:
-        description: URL van firmware.ota.bin, alleen bereikbaar vanuit het IoT-VLAN
-        selector:
-          text:
-      md5:
-        description: md5 van het bestand (32 hex)
-        selector:
-          text:
-    sequence:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/vis/set/ota
-          payload: '{"url":"{{ url }}","md5":"{{ md5 }}"}'
-          qos: 1
-          retain: true
-
 template:
   - sensor:
       - name: Voerautomaat Kat schema aangekomen
@@ -386,43 +221,3 @@ template:
           {%- endfor -%}
           {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
           {{ 'ja' if local == states('sensor.voerautomaat_kat_config_checksum') else 'nee' }}
-      - name: Voerautomaat Vis schema aangekomen
-        unique_id: voerautomaat_vis_schedule_synced
-        icon: mdi:sync
-        # CRC32 of the input_text, compared with the checksum the board reports for the value it
-        # stored (same CRC-32/IEEE as feeder_core::crc32).
-        state: >-
-          {%- set s = states('input_text.voerautomaat_vis_schedule') -%}
-          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
-          {%- set ns = namespace(crc=4294967295) -%}
-          {%- for c in s -%}
-            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
-            {%- for k in range(8) -%}
-              {%- if ns.crc | bitwise_and(1) -%}
-                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
-              {%- else -%}
-                {%- set ns.crc = (ns.crc / 2) | int -%}
-              {%- endif -%}
-            {%- endfor -%}
-          {%- endfor -%}
-          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
-          {{ 'ja' if local == states('sensor.voerautomaat_vis_schedule_checksum') else 'nee' }}
-      - name: Voerautomaat Vis config aangekomen
-        unique_id: voerautomaat_vis_config_synced
-        icon: mdi:sync
-        state: >-
-          {%- set s = states('input_text.voerautomaat_vis_config') -%}
-          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
-          {%- set ns = namespace(crc=4294967295) -%}
-          {%- for c in s -%}
-            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
-            {%- for k in range(8) -%}
-              {%- if ns.crc | bitwise_and(1) -%}
-                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
-              {%- else -%}
-                {%- set ns.crc = (ns.crc / 2) | int -%}
-              {%- endif -%}
-            {%- endfor -%}
-          {%- endfor -%}
-          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
-          {{ 'ja' if local == states('sensor.voerautomaat_vis_config_checksum') else 'nee' }}

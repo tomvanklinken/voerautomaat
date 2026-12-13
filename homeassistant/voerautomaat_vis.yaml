@@ -1,0 +1,122 @@
+# Home Assistant package for the pond feeder "vis" (PLAN.md §3.2, §3.5).
+# Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages
+# and copy this file to /config/packages/voerautomaat_vis.yaml. Deployed 2026-12-11.
+#
+# The board creates its own entities through MQTT discovery (sensor.voerautomaat_vis_...).
+# Everything the board must know is published as a *retained* message under voerautomaat/vis/set/...
+# and picked up at the next Wi-Fi session: after a feed, at the latest within 24 h. The vis has no
+# button, so nothing reaches the board sooner. One-shot commands (feed_now, calibrate, ota) are
+# cleared by the board itself.
+#
+# Not included yet: config (JSON), pause_until and ota_mode (their draft published a retained value
+# at every HA start and needs a review first), and the calibrate and ota scripts. The draft of all of
+# them is in the git history of homeassistant/voerautomaat.yaml (before the split into _kat/_vis).
+
+input_text:
+  voerautomaat_vis_schedule:
+    name: Voerautomaat Vis schema
+    # No `initial`: with an initial value HA would reset the schedule (and republish it) at every
+    # restart. The value is restored from the last state instead.
+    max: 255
+    # HH:MM,portions[,days] separated by ';' — days are ISO weekdays (1356) or every N days (/2).
+    # The frontend checks this pattern; the board checks again and keeps its old schedule on error.
+    pattern: '^(\d\d:\d\d,\d+(,(/\d+|[1-7]+))?)(;\d\d:\d\d,\d+(,(/\d+|[1-7]+))?)*;?$'
+    icon: mdi:calendar-clock
+
+automation:
+  - id: voerautomaat_vis_publish_schedule
+    alias: Voerautomaat Vis schema klaarzetten (retained)
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_text.voerautomaat_vis_schedule
+    conditions:
+      # Never publish an empty schedule: on the board that means "only the button feeds", and the
+      # vis has no button.
+      - condition: template
+        value_template: "{{ trigger.to_state.state not in ['', 'unknown', 'unavailable'] }}"
+    actions:
+      - action: mqtt.publish
+        data:
+          topic: voerautomaat/vis/set/schedule
+          payload: "{{ trigger.to_state.state }}"
+          qos: 1
+          retain: true
+  - id: voerautomaat_vis_error
+    alias: Voerautomaat Vis fout melden
+    triggers:
+      - trigger: state
+        entity_id: sensor.voerautomaat_vis_fout
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.state not in ['geen', 'unknown', 'unavailable', ''] }}"
+    actions:
+      - action: persistent_notification.create
+        data:
+          notification_id: voerautomaat_vis_error
+          title: Voerautomaat Vis
+          message: "Fout: {{ trigger.to_state.state }} (laatste voeding {{ states('sensor.voerautomaat_vis_laatste_voeding') }})"
+  - id: voerautomaat_vis_heartbeat
+    alias: Voerautomaat Vis gemist contact
+    # The heartbeat sensor expires after 26 h without a message (expire_after in common/feeder.yaml).
+    triggers:
+      - trigger: state
+        entity_id: sensor.voerautomaat_vis_heartbeat
+        to: unavailable
+        for: "00:10:00"
+    actions:
+      - action: persistent_notification.create
+        data:
+          notification_id: voerautomaat_vis_heartbeat
+          title: Voerautomaat Vis
+          message: >-
+            Al meer dan 26 uur geen contact (laatste sync
+            {{ states('sensor.voerautomaat_vis_laatste_sync') }}). Batterij leeg, wifi weg of
+            geen geldige klok na een batterijwissel?
+
+script:
+  voerautomaat_vis_feed_now:
+    alias: Voerautomaat Vis voeding klaarzetten
+    description: >-
+      Zet porties klaar die het bord bij de volgende wekbeurt voert (na de volgende geplande voeding
+      of binnen 24 uur); de vis heeft geen knop om hem eerder te wekken.
+    icon: mdi:fish
+    fields:
+      portions:
+        name: Porties
+        default: 1
+        selector:
+          number:
+            min: 1
+            max: 3
+    sequence:
+      - action: mqtt.publish
+        data:
+          topic: voerautomaat/vis/set/feed_now
+          payload: "{{ portions | int(1) }}"
+          qos: 1
+          retain: true
+
+template:
+  - sensor:
+      - name: Voerautomaat Vis schema aangekomen
+        unique_id: voerautomaat_vis_schedule_synced
+        icon: mdi:sync
+        # CRC32 of the input_text, compared with the checksum the board reports for the value it
+        # stored (same CRC-32/IEEE as feeder_core::crc32).
+        state: >-
+          {%- set s = states('input_text.voerautomaat_vis_schedule') -%}
+          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
+          {%- set ns = namespace(crc=4294967295) -%}
+          {%- for c in s -%}
+            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
+            {%- for k in range(8) -%}
+              {%- if ns.crc | bitwise_and(1) -%}
+                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
+              {%- else -%}
+                {%- set ns.crc = (ns.crc / 2) | int -%}
+              {%- endif -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
+          {{ 'ja' if local == states('sensor.voerautomaat_vis_schedule_checksum') else 'nee' }}

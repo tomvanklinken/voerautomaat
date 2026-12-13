@@ -29,7 +29,8 @@ kattenbord op 3 cellen. De controles bij aankomst staan in [docs/bringup.md](doc
 |---|---|
 | `hardware/` | KiCad-project (`voerautomaat.kicad_sch`, `voerautomaat.kicad_pcb`), `scripts/` (schema, footprints, bord, routering, controle, BOM, productiebestanden), `bom.csv`, `lib/`, `fab/` (bestanden voor JLCPCB) |
 | `firmware/` | ESPHome: `kat.yaml`, `vis.yaml`, `common/feeder.yaml`, component `components/feeder/`, host-tests in `tests/` |
-| `homeassistant/voerautomaat.yaml` | HA-package: schema/config klaarzetten (retained), sync-status, meldingen |
+| `homeassistant/voerautomaat_vis.yaml` | HA-package vis (in gebruik): schema en voeding klaarzetten (retained), schema aangekomen, meldingen bij fout en gemist contact |
+| `homeassistant/voerautomaat_kat.yaml` | HA-package kat (nog niet in gebruik): ook config, pauze, OTA-modus, meetrun en OTA |
 | `docs/` | `schematic.pdf`, `pin-check.md`, `footprint-check.md`, `datasheet-notes.md`, `power-budget.md`, `bringup.md`, `renders/` (3D-renders en een plot per koperlaag) |
 
 ## Connectoren

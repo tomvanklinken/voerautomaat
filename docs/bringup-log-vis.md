@@ -22,7 +22,8 @@ linkerbovenhoek, bovenaanzicht (opdruk leesbaar, USB-C rechts).
 - Blokkeerstroom 304 mA (5.3), `stall_ma` naar 175.
 - Firmware met de gemeten waarden staat op het bord (21:27, config hash 0x8b3a0c94).
 - Stap 6–7 pass op 4,4 / 4,2 / 3,6 V: geen brownout, voeding `ok` op 4,2 V (V12–V14 nieuw).
-- Volgende: eindtest in de automaat op 4 C-cellen, met volle hopper.
+- Eindtest in de automaat: voeding via MQTT en via het schema pass; HA-package voor de vis in gebruik.
+- Open: eerste voeding op `09:00,1,/2`; V16 (`driver_fout`) in de gaten houden.
 
 ## Opstelling
 
@@ -160,12 +161,13 @@ fout. Let op: dat vangt alleen grove fouten. 4 C-alkalinecellen (≈ 7 Ah) zijn 
 
 | Datum | Stap | Verwacht | Gemeten | Oordeel |
 |---|---|---|---|---|
-| | knop → 1 portie | 1 omwenteling, stopt op de spleet | | open |
-| | schema `09:00,1,/2` | voert op tijd, meldt in HA | | open |
-| | MQTT naar HA | entiteiten verschijnen, heartbeat | | open |
-| | terug in slaap | slaapstroom als stap 2 | | open |
+| 2026-12-11 | `feed_now` 1 via MQTT (er komt geen knop, besluit Tom 2026-12-11), volle hopper, 4 gebruikte C-cellen, na RST | 1 omwenteling ≈ 15 s, stopt op de spleet, loopstroom ruim onder `stall_ma` 175 (V14) | hele slag, `ok`, 15,8 s, 46 mA, piek 90 mA; Batterij 6,08 V, onder last 5,77 V. Voer nog niet helemaal door de schroef (ontwerp van de automaat). **Fout `driver_fout`** (V16) | pass, met V16 |
+| 2026-12-11 | geplande voeding: tijdelijk schema `22:08,1`, geen RST | voert om 22:08 uit zichzelf | wekreden `timer`, `ok`, 15,7 s, 47 mA, piek 92 mA, Laatste voeding 22:08:00, Fout geen; daarna wifi in 2 s en slaap tot de volgende voeding. Schema daarna terug naar `09:00,1,/2` | pass |
+| | schema `09:00,1,/2` | voert op tijd, meldt in HA | | open: eerste geplande voeding op dit schema afwachten |
+| 2026-12-11 | MQTT naar HA | entiteiten verschijnen, heartbeat | 22 entiteiten, heartbeat telt; HA-package `voerautomaat_vis.yaml` in gebruik (schema, voeding klaarzetten, schema aangekomen, meldingen) | pass |
+| | terug in slaap | "Sleeping" in de log; slaapstroom niet gemeten (stap 2 overgeslagen) | | open |
 | 2026-12-11 | OTA via retained `set/ota` (url + md5), labvoeding 6,0 V op J1; binary tijdelijk in HA `/local` (na de test verwijderd) | bord haalt de binary bij de volgende wifi-sessie, meldt de nieuwe firmware, wist `set/ota` | 20:26:57 verbonden (oude firmware), daarna sessies om 20:27:23 en 20:28:31; config hash 0xf5d8e968 → **0x06d07aee**; retained `set/ota` gewist door het bord | pass (seriële log ontbrak; volgorde uit Mosquitto-log) |
-| | OTA via `set/ota_mode` ON + `esphome upload --device <ip>` | bord blijft na wekken wakker (max. 30 min), upload slaagt | | open |
+| | OTA via `set/ota_mode` ON + `esphome upload --device <ip>` | bord blijft na wekken wakker (max. 30 min), upload slaagt; zonder knop is dit (naast `set/ota`) de enige manier om hem wakker te houden | | open |
 
 ## Wijzigingen in `firmware/vis.yaml`
 
@@ -197,4 +199,7 @@ Afwijkingen van het ontwerp of de docs die tijdens deze bring-up gevonden worden
 | V11 | 2026-12-11 | De meetrun telt alleen het binnengaan van de spleet (`switch_isr_`), dus `edges_ms` geeft de omlooptijd maar niet de breedte van de spleet. README stap 4 verwacht de spleetbreedte uit `edges_ms` voor `sensor_blank_ms`, `stop_on_leave` en `run_on_ms` | Firmware: in de meetrun ook het verlaten van de spleet vastleggen, of README aanpassen |
 | V12 | 2026-12-11 | `low_cell_mv` (1150 mV/cel, voor de vis 4,6 V) wordt ingesteld (`set_battery_thresholds`) maar nergens gebruikt: bij 4,39 V meldt het bord geen `batterij_zwak`. Die fout komt alleen uit een voeding die op de batterij afbreekt | Firmware: bij VBAT in rust < `low_cell_mv` × cellen `batterij_zwak` melden, of de instelling schrappen. Tot dan: HA-melding op Batterij-niveau |
 | V13 | 2026-12-11 | Na een koude start (RST) voert het bord `feed_now` uit vóór SNTP; "Laatste voeding" wordt dan 1970-01-01T00:00:05. De teller voor `max_portions_per_day` hangt daarmee waarschijnlijk aan dag 0. In het veld alleen na een batterijwissel | Firmware: tijdstempel en dagteller pas na een geldige klok vastleggen, of achteraf corrigeren na de sync |
-| V14 | 2026-12-11 | Alle motorstromen (44–46 mA lopend, 304 mA blokkerend) zijn gemeten met een lege of bijna lege hopper | Bij de eindtest met volle hopper de loopstroom nakijken tegen `stall_ma` 175 |
+| V14 | 2026-12-11 | Alle motorstromen (44–46 mA lopend, 304 mA blokkerend) zijn gemeten met een lege of bijna lege hopper | Afgesloten in de eindtest: met volle hopper 46–47 mA, dus `stall_ma` 175 houdt ruim marge |
+| V15 | 2026-12-11 | De vis krijgt geen knop (Tom: geen gaten in de behuizing). J4 blijft leeg, maar GPIO6 blijft wekbron en een wekbeurt via de knop geeft 1 portie. IN heeft een pull-up van 1 MΩ: lekstroom over de lege klem (condens bij de vijver) van een paar µA kan het bord wekken en laten voeren, begrensd door `max_portions_per_day` 3. Ook vervallen het lang indrukken voor `ota_mode` en de noodvoeding "alleen de knop geeft 1 portie" zonder geldige klok | Besluit Tom 2026-12-11: niet nodig, zo laten. Valt het in de praktijk op (Wekreden `knop` in HA zonder dat iemand iets deed), dan alsnog: knop per apparaat uit te zetten in de firmware |
+| V16 | 2026-12-11 | Eenmalig `driver_fout` (nFAULT laag gezien) bij de voeding direct na een RST op batterijen; resultaat wel `ok`, piek 90 mA, dus geen echte overstroom aannemelijk. Bij de geplande voeding daarna niet. Geen seriële log van het moment | In de gaten houden via de foutmelding in HA; komt hij terug, met USB-log uitzoeken (opstart van de driver na `power_aux_`, of remmen op de spleet) |
+| V17 | 2026-12-11 | Het voorbereide HA-package had twee fouten: `initial` op het schema (HA zet de waarde bij elke herstart terug en publiceert hem opnieuw) en een publicatie bij HA-start (bij een leeg veld zou de vis een leeg schema krijgen = alleen voeren met de knop, en de vis heeft geen knop) | Opgelost in `homeassistant/voerautomaat_vis.yaml`; het kat-package heeft dezelfde fouten nog, nalopen vóór gebruik |
