@@ -134,6 +134,28 @@ Keuzes in dit ontwerp (RTE):
 - **GAINSEL op GPIO15**: laag, hoog, of ingang (= Hi-Z). Firmware kiest het bereik; een meetrun begint
   op Low (OCP 4 A).
 
+### 3.1 nFAULT (nagelezen 2026-12-13 voor V30, SLVSGV9)
+
+- **nFAULT gaat laag bij precies drie condities**: OCP, TSD en VCC-UVLO. Alle drie herstellen vanzelf,
+  er wordt niets gelatcht (§8.4.4 p.22, tabel 8-9 p.24). Na OCP gaan alle FET's uit en probeert de chip
+  het opnieuw na tRETRY 1,5 ms typ (p.8, fig. 8-11).
+- **Stroomregeling (ITRIP-choppen) en stall zijn geen nFAULT-condities.** Choppen is een remperiode van
+  tOFF 20 µs (§8.4.2.2 p.17); stall gaat via nSTALL (bij ons aan GND, dus uit). OCP gebruikt de
+  stroommeting niet (§8.4.4.1) en staat dus los van VREF/IPROPI.
+- **De RTE heeft geen VM-UVLO** (§8.1 p.11, §8.4.4.3 p.22, tabel 8-7 p.23): een zakkende batterij
+  (6,0 → 5,1 V onder last) geeft geen nFAULT. VCC-UVLO: stijgend ≤ 1,65 V, dalend ≥ 1,30 V,
+  hysterese 150 mV, deglitch 10 µs (p.8).
+- **OCP**: per FET (hoog en laag), ook bij remmen en bij schakelflanken; deglitch tOCP 4,2 µs typ.
+  IOCP alleen als minimum: Hi-Z ≥ 0,8 A (p.8, tabel 8-3).
+- **Stil in de datasheet**: hoe nFAULT zich gedraagt terwijl VCC opkomt (onder UVLO hoort hij laag te
+  zijn; wanneer hij precies loslaat staat er niet), en of OCP door korte pieken bij remmen of PWM-flanken
+  kan afgaan. tWAKE is ≤ 250 µs na de eerste IN-flank (p.6, §8.5.1).
+- Facts ook in `~/Dev/pcb-toolkit/parts/C31829946.json` (draft).
+
+Gevolg voor V30: `driver_fout` is óf een echte OCP door een korte piek (> 0,8 A, > 4 µs; de ADC ziet die
+niet), óf de firmware leest nFAULT terwijl de driver nog opstart (eerste lus, 2 ms na `SW3V3`), óf
+een dip van `SW3V3` onder 1,3 V (onwaarschijnlijk). Nog niet uitgezocht welke.
+
 ## 4. LDO: HT7833 vervalt, eerst TPS7A2533, na review TPS7A2633
 
 **Na review vervangen door de TPS7A2633DRVR** (C2876256, 1477 op voorraad). Reden: de module vraagt
