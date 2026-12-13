@@ -1,97 +1,77 @@
-# Home Assistant package for the cat feeder "kat" (PLAN.md §3.2, §3.5). Not deployed yet.
-# Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages
-# and copy this file to /config/packages/voerautomaat_kat.yaml. The fish feeder has its own
-# package, voerautomaat_vis.yaml; review the fixes there (no `initial` on the schedule, no publish
-# at HA start) before deploying this one.
+# Home Assistant package for the cat feeder "kat" (PLAN.md §3.2, §3.5), native API version.
+# Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages, copy this file
+# and voerautomaat_algemeen.yaml to /config/packages/. Not deployed yet.
 #
-# The boards create their own entities through MQTT discovery (prefix voerautomaat_<name>_...).
-# Check the entity ids below against Settings > Entities after the first sync; they follow the
-# entity names in firmware/common/feeder.yaml.
+# The board is its own ESPHome device (Settings > Devices > ESPHome, added by IP) and creates its
+# entities itself (sensor.voerautomaat_kat_...). It reads the helpers below whenever it checks in:
+# after a feed and at least every 24 h, or when its button is pressed. A change made while it sleeps is applied at
+# the next check-in; "Voerautomaat Kat instellingen toegepast" shows whether that happened.
+# While it is awake (stay-awake helper on) every change is applied at once.
 #
-# Everything the board must know is published as a *retained* message under
-# voerautomaat/<name>/set/... and picked up at the next Wi-Fi session (after a feed, at the latest
-# within 24 h). One-shot commands (feed_now, calibrate, ota) are cleared by the board itself.
+# The device must be allowed to perform Home Assistant actions (device options in the ESPHome
+# integration): it resets the feed-now counter and turns the stay-awake helper off itself.
 
 input_text:
-  voerautomaat_kat_schedule:
+  voerautomaat_kat_schema:
     name: Voerautomaat Kat schema
+    # No `initial`: HA restores the last value at a restart instead of resetting it.
     max: 255
-    initial: "07:00,2;12:30,1;18:00,2;22:30,1"
+    # HH:MM|sunrise[+-M]|sunset[+-M],portions[,days] separated by ';'. Days: ISO weekdays (1356) or
+    # every N days (/3). The board checks again and keeps its old schedule on an error.
+    pattern: '^(\d\d:\d\d|sunrise([+-]\d{1,3})?|sunset([+-]\d{1,3})?),\d+(,(/\d+|[1-7]+))?(;(\d\d:\d\d|sunrise([+-]\d{1,3})?|sunset([+-]\d{1,3})?),\d+(,(/\d+|[1-7]+))?)*;?$'
     icon: mdi:calendar-clock
   voerautomaat_kat_config:
     name: Voerautomaat Kat config (JSON)
+    # Overrides on top of the firmware defaults, e.g. {"pwm":70}. "{}" = firmware defaults.
     max: 255
-    initial: "{}"
     icon: mdi:cog
-input_datetime:
-  voerautomaat_kat_pause_until:
+  voerautomaat_kat_pauze_tot:
     name: Voerautomaat Kat pauze tot
-    has_date: true
-    has_time: true
+    # "YYYY-MM-DD HH:MM" (local time) or "0" for no pause.
+    max: 19
+    pattern: '^(0|\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?)$'
+    icon: mdi:pause-circle
+  voerautomaat_kat_voeropdracht:
+    name: Voerautomaat Kat voeropdracht
+    # Written by the automation below as "N@id"; the board stores the id before the motor runs, so
+    # one request feeds at most once, also across resets and HA restarts. Do not edit by hand.
+    max: 40
+    icon: mdi:identifier
+
+input_number:
+  voerautomaat_kat_voer_nu:
+    name: Voerautomaat Kat voer nu
+    # Portions to feed once: at once if the board is awake, otherwise at its next check-in. The board
+    # sets it back to 0 when it took the request.
+    min: 0
+    max: 4
+    step: 1
+    mode: slider
+    icon: mdi:food-drumstick
+
 input_boolean:
-  voerautomaat_kat_ota_mode:
-    name: Voerautomaat Kat wakker blijven voor OTA
+  voerautomaat_kat_wakker_blijven:
+    name: Voerautomaat Kat wakker blijven
+    # Keeps the board awake from its next check-in on (at most 30 min, then it turns this off
+    # itself). The "Ga slapen" button sends it to sleep at once and turns this off too.
+    icon: mdi:coffee
+
 automation:
-  - id: voerautomaat_kat_publish_schedule
-    alias: Voerautomaat Kat schedule klaarzetten (retained)
+  - id: voerautomaat_kat_feed_request
+    alias: Voerautomaat Kat voeropdracht klaarzetten
     mode: queued
     triggers:
       - trigger: state
-        entity_id: input_text.voerautomaat_kat_schedule
-      - trigger: homeassistant
-        event: start
+        entity_id: input_number.voerautomaat_kat_voer_nu
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.state | int(0) > 0 }}"
     actions:
-      - action: mqtt.publish
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.voerautomaat_kat_voeropdracht
         data:
-          topic: voerautomaat/kat/set/schedule
-          payload: "{{ states('input_text.voerautomaat_kat_schedule') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_kat_publish_config
-    alias: Voerautomaat Kat config klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_text.voerautomaat_kat_config
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/kat/set/config
-          payload: "{{ states('input_text.voerautomaat_kat_config') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_kat_publish_pause_until
-    alias: Voerautomaat Kat pause_until klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_datetime.voerautomaat_kat_pause_until
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/kat/set/pause_until
-          payload: "{{ states('input_datetime.voerautomaat_kat_pause_until') }}"
-          qos: 1
-          retain: true
-  - id: voerautomaat_kat_publish_ota_mode
-    alias: Voerautomaat Kat ota_mode klaarzetten (retained)
-    mode: queued
-    triggers:
-      - trigger: state
-        entity_id: input_boolean.voerautomaat_kat_ota_mode
-      - trigger: homeassistant
-        event: start
-    actions:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/kat/set/ota_mode
-          payload: "{{ 'ON' if is_state('input_boolean.voerautomaat_kat_ota_mode', 'on') else 'OFF' }}"
-          qos: 1
-          retain: true
+          value: "{{ trigger.to_state.state | int }}@{{ now().timestamp() | int }}"
   - id: voerautomaat_kat_error
     alias: Voerautomaat Kat fout melden
     triggers:
@@ -105,119 +85,61 @@ automation:
         data:
           notification_id: voerautomaat_kat_error
           title: Voerautomaat Kat
-          message: "Fout: {{ trigger.to_state.state }} (laatste voeding {{ states('sensor.voerautomaat_kat_laatste_voeding') }})"
-  - id: voerautomaat_kat_heartbeat
-    alias: Voerautomaat Kat gemiste heartbeat
+          message: >-
+            Fout: {{ trigger.to_state.state }} (laatste voeding
+            {{ states('sensor.voerautomaat_kat_laatste_voeding') }},
+            resultaat {{ states('sensor.voerautomaat_kat_resultaat_laatste_voeding') }})
+  - id: voerautomaat_kat_missed_check_in
+    alias: Voerautomaat Kat gemist contact
+    # The board checks in at least every 24 h; 26 h leaves room for a slow connection.
     triggers:
-      - trigger: state
-        entity_id: sensor.voerautomaat_kat_heartbeat
-        to: unavailable
-        for: "00:10:00"
+      - trigger: template
+        value_template: >-
+          {{ as_datetime(states('sensor.voerautomaat_kat_laatste_sync')) is not none and
+             now() - as_datetime(states('sensor.voerautomaat_kat_laatste_sync')) > timedelta(hours=26) }}
     actions:
       - action: persistent_notification.create
         data:
-          notification_id: voerautomaat_kat_heartbeat
+          notification_id: voerautomaat_kat_missed_check_in
           title: Voerautomaat Kat
           message: >-
             Al meer dan 26 uur geen contact (laatste sync
             {{ states('sensor.voerautomaat_kat_laatste_sync') }}). Batterij leeg, wifi weg of
             geen geldige klok na een batterijwissel?
-script:
-  voerautomaat_kat_feed_now:
-    alias: Voerautomaat Kat extra voeren
-    fields:
-      portions:
-        name: Porties
-        default: 1
-        selector:
-          number:
-            min: 1
-            max: 5
-    sequence:
-      - action: mqtt.publish
+  - id: voerautomaat_kat_settings_not_applied
+    alias: Voerautomaat Kat instellingen niet toegepast
+    triggers:
+      - trigger: state
+        entity_id: sensor.voerautomaat_kat_instellingen_toegepast
+        to: "nee"
+        for: "26:00:00"
+    actions:
+      - action: persistent_notification.create
         data:
-          topic: voerautomaat/kat/set/feed_now
-          payload: "{{ portions | int(1) }}"
-          qos: 1
-          retain: true
-  voerautomaat_kat_calibrate:
-    alias: Voerautomaat Kat meetrun
-    fields:
-      seconds:
-        default: 5
-        selector:
-          number:
-            min: 1
-            max: 30
-      gain:
-        default: low
-        selector:
-          select:
-            options: [low, mid, high]
-    sequence:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/kat/set/calibrate
-          payload: '{"seconds":{{ seconds | int(5) }},"gain":"{{ gain }}"}'
-          qos: 1
-          retain: true
-  voerautomaat_kat_ota:
-    alias: Voerautomaat Kat firmware klaarzetten
-    fields:
-      url:
-        description: URL van firmware.ota.bin, alleen bereikbaar vanuit het IoT-VLAN
-        selector:
-          text:
-      md5:
-        description: md5 van het bestand (32 hex)
-        selector:
-          text:
-    sequence:
-      - action: mqtt.publish
-        data:
-          topic: voerautomaat/kat/set/ota
-          payload: '{"url":"{{ url }}","md5":"{{ md5 }}"}'
-          qos: 1
-          retain: true
+          notification_id: voerautomaat_kat_settings_not_applied
+          title: Voerautomaat Kat
+          message: >-
+            Instellingen al 26 uur niet toegepast. Toegepast schema:
+            {{ states('sensor.voerautomaat_kat_schema_toegepast') }}; fout:
+            {{ states('sensor.voerautomaat_kat_fout') }}.
+
 template:
   - sensor:
-      - name: Voerautomaat Kat schema aangekomen
-        unique_id: voerautomaat_kat_schedule_synced
+      - name: Voerautomaat Kat instellingen toegepast
+        unique_id: voerautomaat_kat_settings_applied
         icon: mdi:sync
-        # CRC32 of the input_text, compared with the checksum the board reports for the value it
-        # stored (same CRC-32/IEEE as feeder_core::crc32).
+        # The board reports the exact text it stored for each helper. A helper without a value is
+        # not sent to the board, so it counts as applied.
         state: >-
-          {%- set s = states('input_text.voerautomaat_kat_schedule') -%}
-          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
-          {%- set ns = namespace(crc=4294967295) -%}
-          {%- for c in s -%}
-            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
-            {%- for k in range(8) -%}
-              {%- if ns.crc | bitwise_and(1) -%}
-                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
-              {%- else -%}
-                {%- set ns.crc = (ns.crc / 2) | int -%}
-              {%- endif -%}
-            {%- endfor -%}
+          {%- set pairs = [
+               ('input_text.voerautomaat_kat_schema', 'sensor.voerautomaat_kat_schema_toegepast'),
+               ('input_text.voerautomaat_kat_config', 'sensor.voerautomaat_kat_config_toegepast'),
+               ('input_text.voerautomaat_kat_pauze_tot', 'sensor.voerautomaat_kat_pauze_toegepast')] -%}
+          {%- set ns = namespace(ok=true) -%}
+          {%- for helper, applied in pairs -%}
+            {%- set want = states(helper) -%}
+            {%- if want not in ['', 'unknown', 'unavailable'] and want != states(applied) -%}
+              {%- set ns.ok = false -%}
+            {%- endif -%}
           {%- endfor -%}
-          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
-          {{ 'ja' if local == states('sensor.voerautomaat_kat_schedule_checksum') else 'nee' }}
-      - name: Voerautomaat Kat config aangekomen
-        unique_id: voerautomaat_kat_config_synced
-        icon: mdi:sync
-        state: >-
-          {%- set s = states('input_text.voerautomaat_kat_config') -%}
-          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
-          {%- set ns = namespace(crc=4294967295) -%}
-          {%- for c in s -%}
-            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
-            {%- for k in range(8) -%}
-              {%- if ns.crc | bitwise_and(1) -%}
-                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
-              {%- else -%}
-                {%- set ns.crc = (ns.crc / 2) | int -%}
-              {%- endif -%}
-            {%- endfor -%}
-          {%- endfor -%}
-          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
-          {{ 'ja' if local == states('sensor.voerautomaat_kat_config_checksum') else 'nee' }}
+          {{ 'ja' if ns.ok else 'nee' }}

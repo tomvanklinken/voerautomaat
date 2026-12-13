@@ -1,0 +1,15 @@
+# Shared Home Assistant package for all feeders (PLAN.md §3.6). Install next to
+# voerautomaat_kat.yaml / voerautomaat_vis.yaml in /config/packages/. Not deployed yet.
+#
+# Firmware updates: raise `esphome: project: version` in firmware/common/feeder.yaml, copy the
+# firmware to the ESPHome Device Builder (/config/esphome), then put the new version here. At its next
+# check-in each board sees a version newer than its own and stays awake (at most 15 min, twice per
+# version) so the ESPHome Update Manager (HACS, auto-update with scope "project") compiles and
+# uploads it as soon as the board's "Verbonden" sensor turns on.
+
+input_text:
+  voerautomaat_firmware_versie:
+    name: Voerautomaat firmware versie
+    max: 15
+    pattern: '^(\d+(\.\d+)*)?$'
+    icon: mdi:package-up

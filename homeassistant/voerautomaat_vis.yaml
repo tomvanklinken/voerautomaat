@@ -1,47 +1,83 @@
-# Home Assistant package for the pond feeder "vis" (PLAN.md §3.2, §3.5).
-# Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages
-# and copy this file to /config/packages/voerautomaat_vis.yaml. Deployed 2026-12-11.
+# Home Assistant package for the pond feeder "vis" (PLAN.md §3.2, §3.5), native API version.
+# Install: configuration.yaml -> homeassistant: packages: !include_dir_named packages, copy this file
+# and voerautomaat_algemeen.yaml to /config/packages/. Not deployed yet.
 #
-# The board creates its own entities through MQTT discovery (sensor.voerautomaat_vis_...).
-# Everything the board must know is published as a *retained* message under voerautomaat/vis/set/...
-# and picked up at the next Wi-Fi session: after a feed, at the latest within 24 h. The vis has no
-# button, so nothing reaches the board sooner. One-shot commands (feed_now, calibrate, ota) are
-# cleared by the board itself.
+# The board is its own ESPHome device (Settings > Devices > ESPHome, added by IP) and creates its
+# entities itself (sensor.voerautomaat_vis_...). It reads the helpers below whenever it checks in:
+# after a feed and at least every 24 h (the vis has no button). A change made while it sleeps is applied at
+# the next check-in; "Voerautomaat Vis instellingen toegepast" shows whether that happened.
+# While it is awake (stay-awake helper on) every change is applied at once.
 #
-# Not included yet: config (JSON), pause_until and ota_mode (their draft published a retained value
-# at every HA start and needs a review first), and the calibrate and ota scripts. The draft of all of
-# them is in the git history of homeassistant/voerautomaat.yaml (before the split into _kat/_vis).
+# The device must be allowed to perform Home Assistant actions (device options in the ESPHome
+# integration): it resets the feed-now counter and turns the stay-awake helper off itself.
+#
+# Frost: the board asks sensor.voerautomaat_vis_bodemtemperatuur before every scheduled feed and skips
+# it below 0 °C (no value: it feeds). Make that sensor in the HA UI (Settings > Helpers > Template >
+# Sensor, unit °C) with the soil temperature at 10 cm of the weather station as its state, e.g.
+#   {{ states('sensor.<weather_station>_soil_temperature_10_cm') }}
+# Kept out of this file because the weather station's entity id contains the street address.
 
 input_text:
-  voerautomaat_vis_schedule:
+  voerautomaat_vis_schema:
     name: Voerautomaat Vis schema
-    # No `initial`: with an initial value HA would reset the schedule (and republish it) at every
-    # restart. The value is restored from the last state instead.
+    # No `initial`: HA restores the last value at a restart instead of resetting it.
     max: 255
-    # HH:MM,portions[,days] separated by ';' — days are ISO weekdays (1356) or every N days (/2).
-    # The frontend checks this pattern; the board checks again and keeps its old schedule on error.
-    pattern: '^(\d\d:\d\d,\d+(,(/\d+|[1-7]+))?)(;\d\d:\d\d,\d+(,(/\d+|[1-7]+))?)*;?$'
+    # HH:MM|sunrise[+-M]|sunset[+-M],portions[,days] separated by ';'. Days: ISO weekdays (1356) or
+    # every N days (/3). The board checks again and keeps its old schedule on an error.
+    pattern: '^(\d\d:\d\d|sunrise([+-]\d{1,3})?|sunset([+-]\d{1,3})?),\d+(,(/\d+|[1-7]+))?(;(\d\d:\d\d|sunrise([+-]\d{1,3})?|sunset([+-]\d{1,3})?),\d+(,(/\d+|[1-7]+))?)*;?$'
     icon: mdi:calendar-clock
+  voerautomaat_vis_config:
+    name: Voerautomaat Vis config (JSON)
+    # Overrides on top of the firmware defaults, e.g. {"pwm":70}. "{}" = firmware defaults.
+    max: 255
+    icon: mdi:cog
+  voerautomaat_vis_pauze_tot:
+    name: Voerautomaat Vis pauze tot
+    # "YYYY-MM-DD HH:MM" (local time) or "0" for no pause.
+    max: 19
+    pattern: '^(0|\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?)$'
+    icon: mdi:pause-circle
+  voerautomaat_vis_voeropdracht:
+    name: Voerautomaat Vis voeropdracht
+    # Written by the automation below as "N@id"; the board stores the id before the motor runs, so
+    # one request feeds at most once, also across resets and HA restarts. Do not edit by hand.
+    max: 40
+    icon: mdi:identifier
+
+input_number:
+  voerautomaat_vis_voer_nu:
+    name: Voerautomaat Vis voer nu
+    # Portions to feed once: at once if the board is awake, otherwise at its next check-in. The board
+    # sets it back to 0 when it took the request.
+    min: 0
+    max: 4
+    step: 1
+    mode: slider
+    icon: mdi:food-drumstick
+
+input_boolean:
+  voerautomaat_vis_wakker_blijven:
+    name: Voerautomaat Vis wakker blijven
+    # Keeps the board awake from its next check-in on (at most 30 min, then it turns this off
+    # itself). The "Ga slapen" button sends it to sleep at once and turns this off too.
+    icon: mdi:coffee
 
 automation:
-  - id: voerautomaat_vis_publish_schedule
-    alias: Voerautomaat Vis schema klaarzetten (retained)
+  - id: voerautomaat_vis_feed_request
+    alias: Voerautomaat Vis voeropdracht klaarzetten
     mode: queued
     triggers:
       - trigger: state
-        entity_id: input_text.voerautomaat_vis_schedule
+        entity_id: input_number.voerautomaat_vis_voer_nu
     conditions:
-      # Never publish an empty schedule: on the board that means "only the button feeds", and the
-      # vis has no button.
       - condition: template
-        value_template: "{{ trigger.to_state.state not in ['', 'unknown', 'unavailable'] }}"
+        value_template: "{{ trigger.to_state.state | int(0) > 0 }}"
     actions:
-      - action: mqtt.publish
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.voerautomaat_vis_voeropdracht
         data:
-          topic: voerautomaat/vis/set/schedule
-          payload: "{{ trigger.to_state.state }}"
-          qos: 1
-          retain: true
+          value: "{{ trigger.to_state.state | int }}@{{ now().timestamp() | int }}"
   - id: voerautomaat_vis_error
     alias: Voerautomaat Vis fout melden
     triggers:
@@ -55,68 +91,61 @@ automation:
         data:
           notification_id: voerautomaat_vis_error
           title: Voerautomaat Vis
-          message: "Fout: {{ trigger.to_state.state }} (laatste voeding {{ states('sensor.voerautomaat_vis_laatste_voeding') }})"
-  - id: voerautomaat_vis_heartbeat
+          message: >-
+            Fout: {{ trigger.to_state.state }} (laatste voeding
+            {{ states('sensor.voerautomaat_vis_laatste_voeding') }},
+            resultaat {{ states('sensor.voerautomaat_vis_resultaat_laatste_voeding') }})
+  - id: voerautomaat_vis_missed_check_in
     alias: Voerautomaat Vis gemist contact
-    # The heartbeat sensor expires after 26 h without a message (expire_after in common/feeder.yaml).
+    # The board checks in at least every 24 h; 26 h leaves room for a slow connection.
     triggers:
-      - trigger: state
-        entity_id: sensor.voerautomaat_vis_heartbeat
-        to: unavailable
-        for: "00:10:00"
+      - trigger: template
+        value_template: >-
+          {{ as_datetime(states('sensor.voerautomaat_vis_laatste_sync')) is not none and
+             now() - as_datetime(states('sensor.voerautomaat_vis_laatste_sync')) > timedelta(hours=26) }}
     actions:
       - action: persistent_notification.create
         data:
-          notification_id: voerautomaat_vis_heartbeat
+          notification_id: voerautomaat_vis_missed_check_in
           title: Voerautomaat Vis
           message: >-
             Al meer dan 26 uur geen contact (laatste sync
             {{ states('sensor.voerautomaat_vis_laatste_sync') }}). Batterij leeg, wifi weg of
             geen geldige klok na een batterijwissel?
-
-script:
-  voerautomaat_vis_feed_now:
-    alias: Voerautomaat Vis voeding klaarzetten
-    description: >-
-      Zet porties klaar die het bord bij de volgende wekbeurt voert (na de volgende geplande voeding
-      of binnen 24 uur); de vis heeft geen knop om hem eerder te wekken.
-    icon: mdi:fish
-    fields:
-      portions:
-        name: Porties
-        default: 1
-        selector:
-          number:
-            min: 1
-            max: 3
-    sequence:
-      - action: mqtt.publish
+  - id: voerautomaat_vis_settings_not_applied
+    alias: Voerautomaat Vis instellingen niet toegepast
+    triggers:
+      - trigger: state
+        entity_id: sensor.voerautomaat_vis_instellingen_toegepast
+        to: "nee"
+        for: "26:00:00"
+    actions:
+      - action: persistent_notification.create
         data:
-          topic: voerautomaat/vis/set/feed_now
-          payload: "{{ portions | int(1) }}"
-          qos: 1
-          retain: true
+          notification_id: voerautomaat_vis_settings_not_applied
+          title: Voerautomaat Vis
+          message: >-
+            Instellingen al 26 uur niet toegepast. Toegepast schema:
+            {{ states('sensor.voerautomaat_vis_schema_toegepast') }}; fout:
+            {{ states('sensor.voerautomaat_vis_fout') }}.
 
 template:
   - sensor:
-      - name: Voerautomaat Vis schema aangekomen
-        unique_id: voerautomaat_vis_schedule_synced
+      - name: Voerautomaat Vis instellingen toegepast
+        unique_id: voerautomaat_vis_settings_applied
         icon: mdi:sync
-        # CRC32 of the input_text, compared with the checksum the board reports for the value it
-        # stored (same CRC-32/IEEE as feeder_core::crc32).
+        # The board reports the exact text it stored for each helper. A helper without a value is
+        # not sent to the board, so it counts as applied.
         state: >-
-          {%- set s = states('input_text.voerautomaat_vis_schedule') -%}
-          {%- set chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" -%}
-          {%- set ns = namespace(crc=4294967295) -%}
-          {%- for c in s -%}
-            {%- set ns.crc = ns.crc | bitwise_xor(chars.find(c) + 32) -%}
-            {%- for k in range(8) -%}
-              {%- if ns.crc | bitwise_and(1) -%}
-                {%- set ns.crc = ((ns.crc / 2) | int) | bitwise_xor(3988292384) -%}
-              {%- else -%}
-                {%- set ns.crc = (ns.crc / 2) | int -%}
-              {%- endif -%}
-            {%- endfor -%}
+          {%- set pairs = [
+               ('input_text.voerautomaat_vis_schema', 'sensor.voerautomaat_vis_schema_toegepast'),
+               ('input_text.voerautomaat_vis_config', 'sensor.voerautomaat_vis_config_toegepast'),
+               ('input_text.voerautomaat_vis_pauze_tot', 'sensor.voerautomaat_vis_pauze_toegepast')] -%}
+          {%- set ns = namespace(ok=true) -%}
+          {%- for helper, applied in pairs -%}
+            {%- set want = states(helper) -%}
+            {%- if want not in ['', 'unknown', 'unavailable'] and want != states(applied) -%}
+              {%- set ns.ok = false -%}
+            {%- endif -%}
           {%- endfor -%}
-          {%- set local = '%08x' % (ns.crc | bitwise_xor(4294967295)) -%}
-          {{ 'ja' if local == states('sensor.voerautomaat_vis_schedule_checksum') else 'nee' }}
+          {{ 'ja' if ns.ok else 'nee' }}
