@@ -339,6 +339,36 @@ uint32_t per_cell_mv(uint32_t pack_mv, uint8_t cells);
 // Rest voltage below the per-cell warning level (reported as batterij_laag, finding V12).
 bool battery_low(uint32_t pack_mv, uint8_t cells, uint32_t low_cell_mv);
 
+// The last feed, kept in NVS and published at every check-in: Home Assistant shows ESPHome entities
+// as unknown after a reconnect until the device sends a value, and a check-in without a feed has
+// nothing new to send. A skipped feed (frost) updates time, portions and result but keeps the motor
+// values of the last feed in which the motor ran.
+struct FeedRecord {
+  int64_t utc{0};               // 0 = no feed recorded yet
+  uint8_t portions{0};
+  uint8_t has_motor{0};
+  uint16_t avg_ma{0};
+  uint16_t peak_ma{0};
+  uint32_t run_ms{0};
+  uint16_t vbat_load_mv{0};     // 0 = not measured
+  char result[40]{};
+  char driver_fault[112]{};
+};
+
+struct FeedOutcome {
+  int64_t utc{0};
+  uint8_t portions{0};
+  std::string result;
+  bool motor_ran{false};
+  uint32_t avg_ma{0};
+  uint32_t peak_ma{0};
+  uint32_t run_ms{0};
+  uint32_t vbat_load_mv{0};     // 0 or UINT32_MAX = not measured
+  std::string driver_fault;
+};
+
+void record_feed(FeedRecord &record, const FeedOutcome &outcome);
+
 // Diagnostics for the DRV8213 nFAULT pin (V30). nFAULT only goes low on OCP, TSD or VCC UVLO
 // (SLVSGV9 §8.4.4); this records when it was seen, so a power-up artefact can be told apart from a
 // real overcurrent. Purely informative: it does not change how the motor is driven.

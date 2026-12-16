@@ -37,6 +37,7 @@ static RTC_DATA_ATTR uint32_t rtc_last_awake_ms = 0;
 // Changed with the native-API rework (new PersistentState layout): the first boot of this firmware
 // starts from the YAML defaults.
 static constexpr uint32_t PREF_HASH = 0x7EEDE202;
+static constexpr uint32_t FEED_PREF_HASH = 0x7EEDF001;  // FeedRecord, separate from PersistentState
 static constexpr ledc_timer_t PWM_TIMER = LEDC_TIMER_1;
 static constexpr ledc_channel_t PWM_CH_IN1 = LEDC_CHANNEL_4;
 static constexpr ledc_channel_t PWM_CH_IN2 = LEDC_CHANNEL_5;
@@ -315,6 +316,9 @@ void FeederComponent::load_state_() {
     r = parse_schedule(this->default_schedule_);
   }
   this->schedule_ = r.schedule;
+  this->feed_pref_ = global_preferences->make_preference<FeedRecord>(FEED_PREF_HASH, true);
+  if (!this->feed_pref_.load(&this->feed_record_))
+    this->feed_record_ = FeedRecord{};
   if (schedule_uses_sun(this->schedule_) && !this->location_.has_value())
     this->record_error_("schema_zon_zonder_locatie");
 }
@@ -323,6 +327,25 @@ void FeederComponent::save_state_(bool commit_now) {
   this->pref_.save(&this->state_);
   if (commit_now)
     global_preferences->sync();
+}
+
+// Keep this wake's feed (or skipped feed) so every later check-in can publish it again.
+void FeederComponent::store_feed_record_() {
+  if (this->last_feed_utc_ <= 0)
+    return;
+  FeedOutcome o;
+  o.utc = this->last_feed_utc_;
+  o.portions = static_cast<uint8_t>(std::min<uint32_t>(this->portions_done_, UINT8_MAX));
+  o.result = this->last_result_str_;
+  o.motor_ran = this->fault_log_valid_;  // the driver was powered for this feed
+  o.avg_ma = this->last_avg_ma_;
+  o.peak_ma = this->last_peak_ma_;
+  o.run_ms = this->last_run_ms_;
+  o.vbat_load_mv = this->vbat_load_mv_;
+  o.driver_fault = format_fault_log(this->fault_log_);
+  record_feed(this->feed_record_, o);
+  this->feed_pref_.save(&this->feed_record_);
+  global_preferences->sync();
 }
 
 std::string FeederComponent::iso_time_(int64_t utc) const {
@@ -685,6 +708,7 @@ void FeederComponent::loop_calibration_() {
 // After feeding or a calibration run: store, then report to Home Assistant (reconnecting if the
 // radio was off while the motor ran).
 void FeederComponent::after_motor_() {
+  this->store_feed_record_();
   this->save_state_(true);
   this->want_wifi_ = true;  // report every feed
   if (this->pending_calibration_) {
@@ -887,6 +911,7 @@ void FeederComponent::process_ha_() {
       this->last_result_str_ = buf;
       this->last_feed_utc_ = ::time(nullptr);
       this->portions_done_ = 0;
+      this->store_feed_record_();
       ESP_LOGI(TAG, "Scheduled feed skipped: %.1f C below %.1f C", fd.celsius, this->frost_below_c_);
     } else {
       if (fd.action == FrostAction::FEED_NO_VALUE)
@@ -1038,26 +1063,37 @@ void FeederComponent::publish_states_() {
   const int64_t now = ::time(nullptr);
   if (this->battery_voltage_ != nullptr && this->vbat_rest_mv_ > 0)
     this->battery_voltage_->publish_state(this->vbat_rest_mv_ / 1000.0f);
-  if (this->battery_load_voltage_ != nullptr && this->vbat_load_mv_ != UINT32_MAX && this->vbat_load_mv_ > 0)
-    this->battery_load_voltage_->publish_state(this->vbat_load_mv_ / 1000.0f);
+  // The load voltage is only measured while the motor runs: otherwise the one of the last feed.
+  const FeedRecord &fr = this->feed_record_;
+  if (this->battery_load_voltage_ != nullptr) {
+    if (this->vbat_load_mv_ != UINT32_MAX && this->vbat_load_mv_ > 0)
+      this->battery_load_voltage_->publish_state(this->vbat_load_mv_ / 1000.0f);
+    else if (fr.has_motor && fr.vbat_load_mv > 0)
+      this->battery_load_voltage_->publish_state(fr.vbat_load_mv / 1000.0f);
+  }
   if (this->battery_percent_ != nullptr && this->vbat_rest_mv_ > 0)
     this->battery_percent_->publish_state(battery_percent(this->vbat_rest_mv_, this->cells_,
                                                           this->battery_empty_cell_mv_, this->battery_full_cell_mv_));
   if (this->portions_total_ != nullptr)
     this->portions_total_->publish_state(this->state_.portions_total);
-  if (this->last_feed_utc_ > 0) {
+  // The last feed from NVS, also at check-ins without a feed (V32): stored by store_feed_record_().
+  if (fr.utc > 0) {
     if (this->last_portions_ != nullptr)
-      this->last_portions_->publish_state(this->portions_done_);
-    if (this->motor_current_avg_ != nullptr && this->portions_done_ > 0)
-      this->motor_current_avg_->publish_state(this->last_avg_ma_);
-    if (this->motor_current_peak_ != nullptr && this->portions_done_ > 0)
-      this->motor_current_peak_->publish_state(this->last_peak_ma_);
-    if (this->run_time_ != nullptr && this->portions_done_ > 0)
-      this->run_time_->publish_state(this->last_run_ms_ / 1000.0f);
+      this->last_portions_->publish_state(fr.portions);
     if (this->last_feed_ != nullptr)
-      this->last_feed_->publish_state(this->iso_time_(this->last_feed_utc_));
+      this->last_feed_->publish_state(this->iso_time_(fr.utc));
     if (this->last_result_ != nullptr)
-      this->last_result_->publish_state(this->last_result_str_);
+      this->last_result_->publish_state(fr.result);
+  }
+  if (fr.has_motor) {
+    if (this->motor_current_avg_ != nullptr)
+      this->motor_current_avg_->publish_state(fr.avg_ma);
+    if (this->motor_current_peak_ != nullptr)
+      this->motor_current_peak_->publish_state(fr.peak_ma);
+    if (this->run_time_ != nullptr)
+      this->run_time_->publish_state(fr.run_ms / 1000.0f);
+    if (this->driver_fault_text_ != nullptr)
+      this->driver_fault_text_->publish_state(fr.driver_fault);
   }
   if (this->error_ != nullptr)
     this->error_->publish_state(this->last_error_.empty() ? "geen" : this->last_error_);
@@ -1078,8 +1114,6 @@ void FeederComponent::publish_states_() {
   if (this->clock_source_ != nullptr)
     this->clock_source_->publish_state(rtc_clk_slow_src_get() == SOC_RTC_SLOW_CLK_SRC_XTAL32K ? "kristal"
                                                                                                : "intern_rc");
-  if (this->driver_fault_text_ != nullptr && this->fault_log_valid_)
-    this->driver_fault_text_->publish_state(format_fault_log(this->fault_log_));
   if (this->calibration_ != nullptr && !this->calibration_json_.empty())
     this->calibration_->publish_state(this->calibration_json_);
   if (this->last_awake_ != nullptr && rtc_last_awake_ms > 0)

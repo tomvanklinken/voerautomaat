@@ -1127,6 +1127,21 @@ float battery_percent(uint32_t pack_mv, uint8_t cells, uint32_t empty_cell_mv, u
 // Portion runner
 // ---------------------------------------------------------------------------------------------
 
+void record_feed(FeedRecord &record, const FeedOutcome &outcome) {
+  record.utc = outcome.utc;
+  record.portions = outcome.portions;
+  snprintf(record.result, sizeof(record.result), "%s", outcome.result.c_str());
+  if (!outcome.motor_ran)
+    return;
+  record.has_motor = 1;
+  record.avg_ma = static_cast<uint16_t>(std::min<uint32_t>(outcome.avg_ma, UINT16_MAX));
+  record.peak_ma = static_cast<uint16_t>(std::min<uint32_t>(outcome.peak_ma, UINT16_MAX));
+  record.run_ms = outcome.run_ms;
+  const bool vbat_known = outcome.vbat_load_mv > 0 && outcome.vbat_load_mv != UINT32_MAX;
+  record.vbat_load_mv = vbat_known ? static_cast<uint16_t>(std::min<uint32_t>(outcome.vbat_load_mv, UINT16_MAX)) : 0;
+  snprintf(record.driver_fault, sizeof(record.driver_fault), "%s", outcome.driver_fault.c_str());
+}
+
 const char *fault_phase_name(FaultPhase phase) {
   switch (phase) {
     case FaultPhase::POWER_UP:

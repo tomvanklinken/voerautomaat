@@ -223,6 +223,7 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   // persistence
   void load_state_();
   void save_state_(bool commit_now);
+  void store_feed_record_();
   std::string iso_time_(int64_t utc) const;
   std::optional<feeder_core::GeoLocation> location_opt_() const { return this->location_; }
 
@@ -302,6 +303,9 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   // runtime
   PersistentState state_;
   ESPPreferenceObject pref_;
+  // The last feed, in its own NVS entry so the main state keeps its layout (published every check-in).
+  feeder_core::FeedRecord feed_record_;
+  ESPPreferenceObject feed_pref_;
   feeder_core::TimeZone tz_;
   feeder_core::Schedule schedule_;
   feeder_core::PortionRunner runner_;

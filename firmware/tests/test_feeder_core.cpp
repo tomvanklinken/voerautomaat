@@ -938,6 +938,71 @@ TEST(update_wait_rules) {
   CHECK_EQ(d.attempts, 1);
 }
 
+TEST(feed_record_motor_feed) {
+  FeedRecord r;
+  CHECK_EQ(r.utc, 0);
+  FeedOutcome o;
+  o.utc = 1797321276;
+  o.portions = 1;
+  o.result = "ok";
+  o.motor_ran = true;
+  o.avg_ma = 57;
+  o.peak_ma = 107;
+  o.run_ms = 17224;
+  o.vbat_load_mv = 5132;
+  o.driver_fault = "geen";
+  record_feed(r, o);
+  CHECK_EQ(r.utc, 1797321276);
+  CHECK_EQ(r.portions, 1);
+  CHECK_EQ(r.has_motor, 1);
+  CHECK_EQ(r.avg_ma, 57);
+  CHECK_EQ(r.peak_ma, 107);
+  CHECK_EQ(r.run_ms, 17224u);
+  CHECK_EQ(r.vbat_load_mv, 5132);
+  CHECK_STR(std::string(r.result), "ok");
+  CHECK_STR(std::string(r.driver_fault), "geen");
+}
+
+TEST(feed_record_skip_keeps_motor_values) {
+  FeedRecord r;
+  FeedOutcome fed;
+  fed.utc = 1000;
+  fed.portions = 2;
+  fed.result = "ok";
+  fed.motor_ran = true;
+  fed.avg_ma = 45;
+  fed.peak_ma = 90;
+  fed.run_ms = 16000;
+  fed.vbat_load_mv = UINT32_MAX;  // not measured
+  fed.driver_fault = "portie 1, 0 ms, opstart, 3 ms laag; 1 keer, 2 metingen";
+  record_feed(r, fed);
+  CHECK_EQ(r.vbat_load_mv, 0);
+  FeedOutcome skip;
+  skip.utc = 2000;
+  skip.portions = 0;
+  skip.result = "overgeslagen_vorst (-1.0 C)";
+  record_feed(r, skip);
+  CHECK_EQ(r.utc, 2000);
+  CHECK_EQ(r.portions, 0);
+  CHECK_STR(std::string(r.result), "overgeslagen_vorst (-1.0 C)");
+  CHECK_EQ(r.has_motor, 1);
+  CHECK_EQ(r.avg_ma, 45);
+  CHECK_EQ(r.run_ms, 16000u);
+  CHECK_STR(std::string(r.driver_fault), "portie 1, 0 ms, opstart, 3 ms laag; 1 keer, 2 metingen");
+}
+
+TEST(feed_record_truncates_long_text) {
+  FeedRecord r;
+  FeedOutcome o;
+  o.utc = 1;
+  o.result = std::string(100, 'x');
+  o.motor_ran = true;
+  o.driver_fault = std::string(300, 'y');
+  record_feed(r, o);
+  CHECK_EQ(std::strlen(r.result), sizeof(r.result) - 1);
+  CHECK_EQ(std::strlen(r.driver_fault), sizeof(r.driver_fault) - 1);
+}
+
 TEST(fault_log_none) {
   FaultLog log;
   fault_log_sample(log, false, 1, 0, FaultPhase::POWER_UP);
