@@ -393,6 +393,37 @@ void fault_log_sample(FaultLog &log, bool low, uint8_t portion, uint32_t ms, Fau
 std::string format_fault_log(const FaultLog &log);
 
 // ---------------------------------------------------------------------------------------------
+// Calibration run ("Meetrun") summary
+// ---------------------------------------------------------------------------------------------
+
+struct CalibrationSummary {
+  uint32_t run_ms{0};
+  Gain gain{Gain::LOW_GAIN};
+  uint32_t inrush_ma{0};
+  uint32_t avg_ma{0};
+  uint32_t peak_ma{0};
+  uint32_t vbat_rest_mv{0};
+  uint32_t vbat_min_mv{0};
+  bool aborted{false};
+  bool current_limit{false};
+  SensorType sensor{SensorType::SWITCH};
+  uint32_t signal_min_mv{0};
+  uint32_t signal_max_mv{0};
+  uint32_t edges{0};
+  std::vector<uint32_t> edges_ms;  // ms since the start of the run, at most the first 32 edges
+};
+
+// JSON for the Home Assistant text sensor. Home Assistant drops a state longer than 255 characters
+// (it shows "unknown"), so the edge times are summarised as the time of the first edge and the
+// smallest, average and largest gap between edges; numbers are capped at 99999. The full list
+// goes to the device log only.
+std::string format_calibration(const CalibrationSummary &s);
+
+// Median of a few ADC readings (an outlier, such as a first conversion after power-up, does not
+// move it). 0 for an empty list.
+uint32_t median_u32(std::vector<uint32_t> values);
+
+// ---------------------------------------------------------------------------------------------
 // Motor state machine for one portion (PLAN.md §3.4)
 // ---------------------------------------------------------------------------------------------
 

@@ -190,6 +190,8 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   bool adc_init_();
   uint32_t read_mv_(adc_channel_t channel, adc_cali_handle_t cali);
   uint32_t read_vbat_mv_();
+  uint32_t read_vbat_rest_mv_();
+  bool poll_button_awake_();
   uint32_t read_current_ma_();
   void prepare_pins_for_sleep_();
   void sensor_power_(bool on);
@@ -357,6 +359,8 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   uint32_t portion_start_ms_{0};
   // measurements
   uint32_t vbat_rest_mv_{0};
+  bool button_armed_{false};         // button seen released while awake
+  uint32_t button_low_since_ms_{0};
   uint32_t vbat_load_mv_{0};
   uint32_t last_avg_ma_{0};
   uint32_t last_peak_ma_{0};

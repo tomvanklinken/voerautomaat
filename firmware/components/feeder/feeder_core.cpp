@@ -1183,6 +1183,39 @@ void fault_log_sample(FaultLog &log, bool low, uint8_t portion, uint32_t ms, Fau
   log.low = low;
 }
 
+std::string format_calibration(const CalibrationSummary &s) {
+  auto cap = [](uint32_t v) { return std::min<uint32_t>(v, 99999); };
+  uint32_t gap_min = 0, gap_avg = 0, gap_max = 0;
+  if (s.edges_ms.size() >= 2) {
+    gap_min = UINT32_MAX;
+    for (size_t i = 1; i < s.edges_ms.size(); i++) {
+      const uint32_t gap = s.edges_ms[i] - s.edges_ms[i - 1];
+      gap_min = std::min(gap_min, gap);
+      gap_max = std::max(gap_max, gap);
+    }
+    gap_avg = (s.edges_ms.back() - s.edges_ms.front()) / static_cast<uint32_t>(s.edges_ms.size() - 1);
+  }
+  const uint32_t first = s.edges_ms.empty() ? 0 : s.edges_ms.front();
+  char buf[300];
+  snprintf(buf, sizeof(buf),
+           "{\"run_ms\":%" PRIu32 ",\"gain\":\"%s\",\"inrush_ma\":%" PRIu32 ",\"avg_ma\":%" PRIu32
+           ",\"peak_ma\":%" PRIu32 ",\"vbat_rest_mv\":%" PRIu32 ",\"vbat_min_mv\":%" PRIu32
+           ",\"aborted\":%s,\"ilimit\":%s,\"sensor\":\"%s\",\"sig_mv\":[%" PRIu32 ",%" PRIu32
+           "],\"edges\":%" PRIu32 ",\"gap_ms\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 "],\"first_ms\":%" PRIu32 "}",
+           cap(s.run_ms), gain_name(s.gain), cap(s.inrush_ma), cap(s.avg_ma), cap(s.peak_ma), cap(s.vbat_rest_mv),
+           cap(s.vbat_min_mv), s.aborted ? "true" : "false", s.current_limit ? "true" : "false",
+           sensor_type_name(s.sensor), cap(s.signal_min_mv), cap(s.signal_max_mv), cap(s.edges), cap(gap_min),
+           cap(gap_avg), cap(gap_max), cap(first));
+  return buf;
+}
+
+uint32_t median_u32(std::vector<uint32_t> values) {
+  if (values.empty())
+    return 0;
+  std::sort(values.begin(), values.end());
+  return values[values.size() / 2];
+}
+
 std::string format_fault_log(const FaultLog &log) {
   if (!log.any)
     return "geen";

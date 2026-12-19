@@ -12,7 +12,7 @@ esphome:
     name: spl.voerautomaat
     # Raise for every release and announce it in input_text.voerautomaat_firmware_versie: the board
     # stays awake at its next check-in and the ESPHome Update Manager installs it (PLAN.md §3.6).
-    version: "2.1.1"
+    version: "2.2.0"
 
 esp32:
   variant: esp32c6

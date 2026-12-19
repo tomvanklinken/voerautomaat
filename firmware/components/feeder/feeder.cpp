@@ -50,6 +50,7 @@ static constexpr uint32_t SNTP_TIMEOUT_MS = 15000;
 // for Home Assistant to close the connection.
 static constexpr uint32_t FLUSH_MS = 150;
 static constexpr uint32_t CALIBRATION_RUN_MS = 20000;
+static constexpr uint32_t BUTTON_PRESS_MS = 50;  // debounce for a press while awake
 
 // ---------------------------------------------------------------------------------------------
 // Hardware
@@ -219,6 +220,20 @@ uint32_t FeederComponent::read_mv_(adc_channel_t channel, adc_cali_handle_t cali
 
 uint32_t FeederComponent::read_vbat_mv_() {
   return static_cast<uint32_t>(this->read_mv_(this->ch_vbat_, this->cali_vbat_) * this->vbat_ratio_);
+}
+
+// Battery voltage with the motor off, SW3V3 (and so the divider switch Q4) already on. One reading
+// was used before and came out ~0.7 V low on some power-ups (4.38 V on a 5.06 V supply, below the
+// voltage under load of the same run). Settle longer, drop the first conversion, take the median.
+uint32_t FeederComponent::read_vbat_rest_mv_() {
+  delay(10);
+  this->read_vbat_mv_();
+  std::vector<uint32_t> samples;
+  for (int i = 0; i < 7; i++) {
+    samples.push_back(this->read_vbat_mv_());
+    delayMicroseconds(200);
+  }
+  return median_u32(samples);
 }
 
 uint32_t FeederComponent::read_signal_mv_() { return this->read_mv_(this->ch_signal_, this->cali_signal_); }
@@ -431,7 +446,7 @@ void FeederComponent::setup() {
 
   // Battery at rest
   this->power_aux_(true);
-  this->vbat_rest_mv_ = this->read_vbat_mv_();
+  this->vbat_rest_mv_ = this->read_vbat_rest_mv_();
   this->power_aux_(false);
   if (battery_low(this->vbat_rest_mv_, this->cells_, this->battery_low_cell_mv_))
     this->record_error_("batterij_laag");
@@ -527,6 +542,7 @@ void FeederComponent::start_feeding_(uint32_t portions, const char *source) {
   this->set_current_limit_(this->state_.config.current_limit);
   this->power_aux_(true);
   this->sensor_power_(true);
+  this->vbat_rest_mv_ = this->read_vbat_rest_mv_();  // rest and load from the same moment
   // nFAULT once before the first motor command: low here is the driver still powering up, not an
   // overcurrent (diagnostics only, V30).
   this->fault_log_ = FaultLog();
@@ -631,6 +647,7 @@ void FeederComponent::start_calibration_(const CalibrateRequest &req) {
   this->set_current_limit_(this->state_.config.current_limit);
   this->power_aux_(true);
   this->sensor_power_(true);
+  this->vbat_rest_mv_ = this->read_vbat_rest_mv_();
   this->cal_sig_min_mv_ = UINT32_MAX;
   this->cal_sig_max_mv_ = 0;
   this->cal_start_ms_ = millis();
@@ -680,28 +697,32 @@ void FeederComponent::loop_calibration_() {
   this->power_aux_(false);
   rtc_motor_running = 0;
   this->high_freq_.stop();
-  const uint32_t edge_count = this->edges_;
   std::string edges;
   for (uint32_t e : this->cal_edges_ms_) {
     if (!edges.empty())
       edges += ',';
     edges += std::to_string(e);
   }
-  char buf[700];
-  snprintf(buf, sizeof(buf),
-           "{\"run_ms\":%" PRIu32 ",\"gain\":\"%s\",\"inrush_ma\":%" PRIu32 ",\"avg_ma\":%" PRIu32
-           ",\"peak_ma\":%" PRIu32 ",\"vbat_rest_mv\":%" PRIu32 ",\"vbat_min_mv\":%" PRIu32 ",\"aborted\":%s,"
-           "\"current_limit\":%s,\"sensor\":\"%s\",\"signal_min_mv\":%" PRIu32 ",\"signal_max_mv\":%" PRIu32 ",\"edges\":%" PRIu32
-           ",\"edges_per_s\":%.2f,\"edges_ms\":[%s]}",
-           t, gain_name(this->calibration_req_.gain), this->cal_inrush_ma_,
-           this->cal_samples_ ? static_cast<uint32_t>(this->cal_sum_ma_ / this->cal_samples_) : 0, this->cal_peak_ma_,
-           this->vbat_rest_mv_, this->cal_min_vbat_mv_, battery_low_now ? "true" : "false",
-           this->active_current_limit_ ? "true" : "false", sensor_type_name(this->state_.config.sensor_type),
-           this->cal_sig_min_mv_ == UINT32_MAX ? 0 : this->cal_sig_min_mv_, this->cal_sig_max_mv_, edge_count,
-           t > 0 ? edge_count * 1000.0f / t : 0.0f, edges.c_str());
-  this->calibration_json_ = buf;
+  CalibrationSummary sum;
+  sum.run_ms = t;
+  sum.gain = this->calibration_req_.gain;
+  sum.inrush_ma = this->cal_inrush_ma_;
+  sum.avg_ma = this->cal_samples_ ? static_cast<uint32_t>(this->cal_sum_ma_ / this->cal_samples_) : 0;
+  sum.peak_ma = this->cal_peak_ma_;
+  sum.vbat_rest_mv = this->vbat_rest_mv_;
+  sum.vbat_min_mv = this->cal_min_vbat_mv_;
+  sum.aborted = battery_low_now;
+  sum.current_limit = this->active_current_limit_;
+  sum.sensor = this->state_.config.sensor_type;
+  sum.signal_min_mv = this->cal_sig_min_mv_ == UINT32_MAX ? 0 : this->cal_sig_min_mv_;
+  sum.signal_max_mv = this->cal_sig_max_mv_;
+  sum.edges = this->edges_;
+  sum.edges_ms = this->cal_edges_ms_;
+  // The summary fits Home Assistant's 255-character state limit; the full edge list is logged.
+  this->calibration_json_ = format_calibration(sum);
   this->vbat_load_mv_ = std::min(this->vbat_load_mv_, this->cal_min_vbat_mv_);
-  ESP_LOGI(TAG, "Calibration: %s", buf);
+  ESP_LOGI(TAG, "Calibration: %s", this->calibration_json_.c_str());
+  ESP_LOGI(TAG, "Calibration edges (ms): [%s]", edges.c_str());
   this->after_motor_();
 }
 
@@ -721,6 +742,35 @@ void FeederComponent::after_motor_() {
     return;
   }
   this->start_wifi_();
+}
+
+// A press while the board stays awake: low for BUTTON_PRESS_MS after the button was seen released.
+// Arming on a release first means the press that woke the board (often still held) does not count
+// twice.
+bool FeederComponent::poll_button_awake_() {
+  const bool low = !this->button_->digital_read();
+  const uint32_t now = millis();
+  if (!low) {
+    this->button_armed_ = true;
+    this->button_low_since_ms_ = 0;
+    return false;
+  }
+  if (!this->button_armed_)
+    return false;
+  if (this->button_low_since_ms_ == 0) {
+    this->button_low_since_ms_ = now == 0 ? 1 : now;
+    return false;
+  }
+  if (now - this->button_low_since_ms_ < BUTTON_PRESS_MS)
+    return false;
+  this->button_armed_ = false;
+  this->button_low_since_ms_ = 0;
+  if (!this->clock_ok_) {
+    ESP_LOGW(TAG, "Button ignored: no valid clock");
+    return false;
+  }
+  ESP_LOGI(TAG, "Button pressed while awake");
+  return true;
 }
 
 void FeederComponent::request_calibration() {
@@ -1263,6 +1313,11 @@ void FeederComponent::loop() {
           break;
         }
         go(Phase::REPORT);
+        break;
+      }
+      // The button wakes the board from deep sleep; while it stays awake, poll it here (V35).
+      if (this->poll_button_awake_()) {
+        this->start_feeding_(1, "knop");
         break;
       }
       this->update_stay_reasons_();

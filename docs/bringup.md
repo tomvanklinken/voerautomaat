@@ -141,4 +141,5 @@ RX/SIGNAL, zwart = COM):
 
 **Pass:** het signaal komt boven 1,9 V en onder 0,9 V (drempels van de Schmitt-trigger bij 3 V),
 `edges` = 1 per omwenteling. Komt het niet ver genoeg: R23 (47 kΩ bias) aanpassen; de uitkomst
-noteren voor `sensor_blank_ms`, `stop_on_leave` en `run_on_ms` (uit `edges_ms`).
+noteren voor `sensor_blank_ms`, `stop_on_leave` en `run_on_ms` (flanktijden uit de devicelog,
+`Calibration edges`; in HA `gap_ms` = kleinste, gemiddelde en grootste tijd tussen flanken).

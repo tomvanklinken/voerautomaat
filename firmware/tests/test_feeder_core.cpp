@@ -1066,6 +1066,63 @@ TEST(battery_low_warning) {
   CHECK(!battery_low(0, 4, 1150));     // not measured
 }
 
+// ------------------------------------------------------------------ calibration summary
+
+TEST(calibration_summary_cat_run) {
+  // Values of the cat feeder's run on 2026-12-19 (17:09), which Home Assistant dropped as too long.
+  CalibrationSummary s;
+  s.run_ms = 20000;
+  s.gain = Gain::LOW_GAIN;
+  s.inrush_ma = 371;
+  s.avg_ma = 46;
+  s.peak_ma = 371;
+  s.vbat_rest_mv = 4385;
+  s.vbat_min_mv = 4866;
+  s.current_limit = true;
+  s.sensor = SensorType::SWITCH;
+  s.signal_min_mv = 0;
+  s.signal_max_mv = 3290;
+  s.edges = 12;
+  s.edges_ms = {449, 2249, 4009, 5603, 7171, 8787, 10476, 12253, 14001, 15588, 17151, 18762};
+  const std::string json = format_calibration(s);
+  CHECK_STR(json,
+            "{\"run_ms\":20000,\"gain\":\"low\",\"inrush_ma\":371,\"avg_ma\":46,\"peak_ma\":371,"
+            "\"vbat_rest_mv\":4385,\"vbat_min_mv\":4866,\"aborted\":false,\"ilimit\":true,\"sensor\":\"switch\","
+            "\"sig_mv\":[0,3290],\"edges\":12,\"gap_ms\":[1563,1664,1800],\"first_ms\":449}");
+  CHECK(json.size() <= 255);
+}
+
+TEST(calibration_summary_worst_case_fits_home_assistant) {
+  CalibrationSummary s;
+  s.run_ms = s.inrush_ma = s.avg_ma = s.peak_ma = s.vbat_rest_mv = s.vbat_min_mv = UINT32_MAX;
+  s.signal_min_mv = s.signal_max_mv = s.edges = UINT32_MAX;
+  s.aborted = false;  // "false" is longer than "true"
+  s.current_limit = false;
+  s.gain = Gain::HIGH_GAIN;
+  s.sensor = SensorType::IR_PAIR;
+  s.edges_ms = {0, 99999, 400000};
+  const std::string json = format_calibration(s);
+  CHECK(json.size() <= 255);
+  CHECK(json.find("\"edges\":99999") != std::string::npos);
+  CHECK(json.find("\"gap_ms\":[99999,99999,99999]") != std::string::npos);
+}
+
+TEST(calibration_summary_without_edges) {
+  CalibrationSummary s;
+  s.run_ms = 20000;
+  const std::string json = format_calibration(s);
+  CHECK(json.find("\"edges\":0,\"gap_ms\":[0,0,0],\"first_ms\":0}") != std::string::npos);
+  s.edges_ms = {700};  // one edge: no gap yet
+  CHECK(format_calibration(s).find("\"gap_ms\":[0,0,0],\"first_ms\":700}") != std::string::npos);
+}
+
+TEST(median_ignores_one_outlier) {
+  CHECK_EQ(median_u32({}), 0u);
+  CHECK_EQ(median_u32({4385}), 4385u);
+  CHECK_EQ(median_u32({4385, 5057, 5060, 5055, 5058}), 5057u);
+  CHECK_EQ(median_u32({5060, 5050}), 5060u);  // even count: upper middle
+}
+
 int main() {
   for (const auto &tc : registry()) {
     g_current = tc.name;
