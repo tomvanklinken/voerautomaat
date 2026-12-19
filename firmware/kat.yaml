@@ -3,7 +3,8 @@
 # GitHub. Settings changed in the Device Builder: copy them back to this file. Secrets come from the
 # Device Builder's secrets.yaml (see secrets.yaml.example). USB build: esphome run kat-local.yaml.
 #
-# Cat feeder: 3 C cells, microswitch on the drum, several feeds per day.
+# Cat feeder: 3 D cells or a fixed 5 V supply (docs/original-kat), microswitch on the drum (1 click
+# per portion), several feeds per day.
 substitutions:
   device_name: kat
   friendly_name: Voerautomaat kat
@@ -22,7 +23,7 @@ substitutions:
   pwm: "80"
   stall_ma: "800"
   gain: low
-  max_portions_per_day: "10"
+  max_portions_per_day: "20"
   current_limit: "true"           # DRV8213 current regulation (IMODE), see PLAN.md 2.2
   wifi_during_motor: "false"          # radio off while the motor runs (3 cells, least sag)
   sync_interval: 24h              # check-in without a feed (settings, update, feed-now)

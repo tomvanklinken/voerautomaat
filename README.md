@@ -60,7 +60,7 @@ schroef (tin vloeit weg en de klem gaat los zitten).
 
 | Klem | 1 | 2 | 3 | Opmerking |
 |---|---|---|---|---|
-| **J1 BAT** | `+` BAT+ (2,7–6,6 V) | `-` GND | | 3 of 4 C-cellen; ompoolbeveiligd |
+| **J1 BAT** | `+` BAT+ (2,7–6,6 V) | `-` GND | | kat 3 D-cellen, vis 4 C-cellen, of een externe 5 V; ompoolbeveiligd |
 | **J2 MOTOR** | `M1` OUT1 | `M2` OUT2 | | max. ~1,6 A (stroombegrenzing driver) |
 | **J3 SENSOR** | `DRV` DRIVE | `SIG` SIGNAL | `COM` COM | zie hieronder |
 | **J4 KNOP** | `V+` knopvoeding ≈ 3,0 V (alleen als het bord wakker is) | `IN` knop | `GND` | knop tussen IN en GND, normaal open |
@@ -76,8 +76,12 @@ J3 per automaat:
 
 | Automaat | DRV | SIG | COM | Instelling |
 |---|---|---|---|---|
-| Kat (microswitch) | niet gebruikt | schakelaar | schakelaar | `sensor_type: switch` |
+| Kat (microswitch) | niet gebruikt | blauw | leeg: de min van de schakelaar is geel, die op J1 `-` gaat | `sensor_type: switch` |
 | Vis (IR-spleetsensor, 1 spleet per omwenteling) | groen (TX) | bruin (RX) | zwart (COM) | `sensor_type: ir_pair` |
+
+De volledige bedrading per automaat, met de oorspronkelijke draadkleuren: kat in
+[docs/original-kat/README.md](docs/original-kat/README.md) (8 aders, ook de externe 5 V-ingang en
+hoe die op J1 kan), vis in [docs/original-vis/README.md](docs/original-vis/README.md).
 
 Bij de vis wijst zwart = COM op een gemeenschappelijke massa (kathode van de LED + emitter van de
 fototransistor). Dat past bij de standaardstand van soldeerjumper **JP2 (COM = GND, silkscreen
@@ -136,7 +140,7 @@ config-helper in HA zonder te flashen):
 
 | Instelling | Kat | Vis | Betekenis |
 |---|---|---|---|
-| `cells` | 3 | 4 | aantal C-cellen; drempels zijn per cel |
+| `cells` | 3 | 4 | aantal cellen (kat D, vis C); drempels zijn per cel |
 | `sensor_type` | switch | ir_pair | soort rotatiesensor |
 | `com_to_vcc` | false | false | moet overeenkomen met JP2 |
 | `edges_per_portion` | 1 | 1 | omwentelingen per portie |
@@ -186,7 +190,8 @@ de klok geldig is.
 3. Fototransistor met 47 kΩ belasting: spanning op bruin met de spleet open en dicht (komt uit de
    meetrun als `signal_min_mv` / `signal_max_mv`; moet over 1,9 V en onder 0,9 V komen voor de
    Schmitt-trigger).
-4. Breedte van de spleet in ms bij de gekozen PWM (meetrun `edges_ms`) om `sensor_blank_ms`,
+4. Breedte van de spleet in ms bij de gekozen PWM (de flanktijden staan sinds 2.2.0 in de devicelog,
+   regel `Calibration edges`; in HA alleen `gap_ms` en `first_ms`) om `sensor_blank_ms`,
    `stop_on_leave` en `run_on_ms` te kiezen.
 5. Loop- en blokkeerstroom van de motor (meetrun), voor `gain` en `stall_ma`.
 

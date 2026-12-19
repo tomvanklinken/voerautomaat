@@ -1,6 +1,7 @@
 # Energiebudget
 
-Stand: 2026-11-28 (na de eis "ook 3 C-cellen"). Getallen uit de datasheets, zie
+Stand: 2026-11-28 (na de eis "ook 3 C-cellen"); 2026-12-19 aangevuld met 3 D-cellen, want de
+kattenautomaat neemt D-cellen (`docs/original-kat/README.md`). Getallen uit de datasheets, zie
 `docs/datasheet-notes.md`. Alles wat niet gemeten is, is een aanname en staat zo vermeld. De
 bring-up (`docs/bringup.md`, M4) moet de slaapstroom meten.
 
@@ -121,7 +122,11 @@ de garantie: de motor stopt altijd veilig, de klok blijft staan, en een gemiste 
 Aannames (niet gemeten):
 
 - Alkaline C, nominaal ~7,5 Ah tot 0,8 V/cel bij lage belasting.
-- **3 cellen tot 1,06 V/cel: 4,5 Ah bruikbaar** (het deel van de ontlaadcurve boven ~1,1 V; een
+- Alkaline D, nominaal ~15 Ah tot 0,8 V/cel bij lage belasting; **3 D-cellen tot 1,06 V/cel: 9 Ah
+  bruikbaar** (zelfde verhouding als bij C, na te meten). Zelfontlading ~3 %/jaar ≈ 450 mAh/jaar,
+  dus de kat komt op ≈ 1320 mAh/jaar (worst sleep 1355). Net als bij C geldt dit pas na de ingreep
+  aan U4 (voorbehoud in §2).
+- **3 C-cellen tot 1,06 V/cel: 4,5 Ah bruikbaar** (het deel van de ontlaadcurve boven ~1,1 V; een
   conservatieve schatting, na te meten).
 - **4 cellen tot 0,8 V/cel: 6 Ah bruikbaar** (zoals in het oorspronkelijke plan).
 - Motor 0,3 A × 5 s per portie + melding ≈ 0,5 mAh per voeding.
@@ -138,9 +143,11 @@ Aannames (niet gemeten):
 
 | Pakket | Kat | Vis |
 |---|---|---|
+| 3 × D (9 Ah), kat | **6,8 jaar** (worst sleep 6,7) → houdbaarheid cellen is de grens | – |
 | 3 × C (4,5 Ah) | **4,1 jaar** (worst sleep 4,0) | 8 jaar theoretisch → houdbaarheid cellen is de grens |
 | 4 × C (6 Ah) | 5,5 jaar | 11 jaar theoretisch → houdbaarheid cellen is de grens |
 
 De eis van 2 jaar houdt op 3 cellen voor de kat met een factor 2. Blijkt de kattenmotor twee keer
 zo zwaar (1 mAh per voeding), dan wordt het 1820 mAh/jaar → **2,5 jaar** op 3 cellen: nog binnen de
-eis, maar de marge is dan klein. De meetrun (§3.4 van het plan) levert het echte getal.
+eis, maar de marge is dan klein. Op 3 D-cellen wordt dat ≈ 2050 mAh/jaar → **4,4 jaar**. De
+meetrun (§3.4 van het plan) levert het echte getal.

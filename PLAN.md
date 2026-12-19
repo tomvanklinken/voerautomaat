@@ -1,8 +1,8 @@
 # Voerautomaat-controller: plan
 
 Universeel bordje dat de elektronica van een batterijgevoede voerautomaat (kat, vissen) vervangt:
-ESPHome, 3 of 4 C-cellen, DC-motor met stroommeting, microswitch voor rotatiecontrole, knop voor
-extra voeren. Compleet geassembleerd te bestellen bij JLCPCB.
+ESPHome, 3 of 4 alkalinecellen (kat 3 × D, vis 4 × C), DC-motor met stroommeting, microswitch voor
+rotatiecontrole, knop voor extra voeren. Compleet geassembleerd te bestellen bij JLCPCB.
 
 Status: M0 (verificatie), M1 (schema) en M2 (firmware) gedaan, wacht op review (zie §6). Stand
 onderdelen en tooling: 2026-11-28. Correcties uit M0 staan in `docs/datasheet-notes.md` §8 en zijn
@@ -13,7 +13,7 @@ hieronder verwerkt.
 | # | Eis | Hoe we het halen |
 |---|-----|------------------|
 | E1 | ESPHome | ESP32-C6-module, ESP-IDF-framework, eigen `feeder`-component |
-| E2 | 2 jaar op 3 of 4 C-cellen (kat: 3, vis: 4); batterij 2,7–6,6 V; ESP blijft werken (ook wifi) tot 3,2 V onder ~100 mA | Deep sleep, doel ≤ 20 µA totaal aan de batterij; laag-verlies voedingspad, grens 3,17 V worst case (zie §2.3, §4) |
+| E2 | 2 jaar op 3 of 4 cellen (kat: 3 × D, vis: 4 × C; tot 2026-12-19 stond hier 3 of 4 C-cellen); batterij 2,7–6,6 V; ESP blijft werken (ook wifi) tot 3,2 V onder ~100 mA | Deep sleep, doel ≤ 20 µA totaal aan de batterij; laag-verlies voedingspad, grens 3,17 V worst case (zie §2.3, §4) |
 | E3 | DC-motor aansturen | H-brug, vooruit/achteruit/remmen, PWM |
 | E4 | Rotatie verifiëren | Universele sensoringang (DRIVE / SIGNAL / COM): microswitch (kat), IR-spleetsensor met 1 spleet per omwenteling (vis) of hall; omwentelingen per portie, stopflank en nalooptijd instelbaar |
 | E5 | Extra voeren | Knop-ingang die het bord uit deep sleep wekt |
@@ -73,7 +73,7 @@ maar 195 op voorraad.
 ### 2.3 Voeding
 
 ```
-BAT (3 of 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
+BAT (3 ×D / 4 ×C, 2,7–6,6 V) ─ Q1 P-FET (ompool) ─┬─ VM ─ motordriver
                                                 ├─ Q4 P-FET (alleen wakker) ─ deler 100k/47k ─ ADC
                                                 └─ Q2 P-FET (gate = VBUS) ─┬─ VSYS ─ TPS7A2633 ─ 3V3
                                      USB-C VBUS ─ M7 ──────────────────────┘
@@ -391,17 +391,21 @@ Volledige berekening in `docs/power-budget.md`. Samenvatting:
 
 - Slaapstroom ≈ 10 µA typisch, ≈ 14 µA plus het (onbekende) maximum van de ESP-module worst case.
 - ESP binnen spec tot 3,17 V batterij worst case (3,11 V typisch) bij 100 mA.
-- Bruikbaar (aanname): 4,5 Ah uit 3 C-cellen tot 1,06 V/cel, 6 Ah uit 4 cellen tot 0,8 V/cel.
+- Bruikbaar (aanname): 9 Ah uit 3 D-cellen (kat) en 4,5 Ah uit 3 C-cellen tot 1,06 V/cel, 6 Ah uit
+  4 C-cellen tot 0,8 V/cel (vis).
 - Per jaar: slaap 88 mAh, dagelijkse sync 50 mAh, zelfontlading ~225 mAh, kat 4 voedingen/dag
   730 mAh, vis 1 voeding/dag 183 mAh.
 
 | Pakket | Kat (≈ 1,09 Ah/jaar) | Vis (≈ 0,55 Ah/jaar) |
 |---|---|---|
+| 3 × D (kat; ≈ 1,32 Ah/jaar door meer zelfontlading) | 6,8 jaar → houdbaarheid cellen is de grens | – |
 | 3 × C | 4,1 jaar | houdbaarheid cellen is de grens |
 | 4 × C | 5,5 jaar | houdbaarheid cellen is de grens |
 
-De eis van 2 jaar houdt op 3 cellen. Is de kattenmotor twee keer zo zwaar, dan 2,5 jaar op 3 cellen:
-binnen de eis, met kleine marge. De motorcijfers zijn een schatting: meet loop- en blokkeerstroom.
+De eis van 2 jaar houdt op 3 cellen. Is de kattenmotor twee keer zo zwaar, dan 4,4 jaar op 3 D-cellen
+(2,5 jaar op 3 C-cellen). De kattenautomaat neemt D-cellen (vastgesteld 2026-12-19, zie
+`docs/original-kat/README.md`); hij kan ook op een externe 5 V. De motorcijfers zijn een schatting:
+meet loop- en blokkeerstroom.
 
 ## 5. Hardware-toolchain
 
