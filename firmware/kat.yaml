@@ -11,7 +11,7 @@ substitutions:
   timezone: "CET-1CEST,M3.5.0,M10.5.0/3"
   cells: "3"
   battery_empty_cell_mv: "1060"   # ESP cut-off 3.17 V on 3 cells (docs/power-budget.md §2)
-  default_schedule: "07:00,2;12:30,1;18:00,2;22:30,1"
+  default_schedule: "08:00,1;10:00,1;12:00,1;16:00,1;18:00,1;20:00,1"   # same as the old Tuya automation "Mio Voeren"
   sensor_type: switch
   com_to_vcc: "false"
   edges_per_portion: "1"

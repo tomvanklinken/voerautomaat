@@ -96,3 +96,16 @@ Firmwarepunten uit deze test, opgelost in firmware 2.2.0 (gecommit, nog niet uit
 2. De rustspanning (`vbat_rest_mv`) is soms lager dan de spanning onder last (4385 mV tegen
    4866 mV); waarschijnlijk wordt hij op een verkeerd moment gemeten.
 3. De knop werkt alleen als wekbron, niet als het bord wakker is.
+
+## Voeding en schema (2026-12-19, avond)
+
+- **Voeding:** op de laptoplader viel de spanning meerdere keren weg (wekreden steeds `aan`, het bord
+  reageerde dan niet op de knop). Terug op de vaste USB-voeding van de automaat werkt de knop uit
+  deep sleep en was de voeding van 18:00 een gewone `timer`-wekbeurt. Gebruik een gewone 5 V-
+  netadapter; **geen powerbank**: die schakelt uit bij de µA's van deep sleep, en dan kan het bord
+  niet meer wakker worden. De Tuya-print had daar geen last van, die stond altijd met wifi aan.
+- **Schema:** gelijk aan de oude HA-automatisering "Mio Voeren" (Tuya): 08:00, 10:00, 12:00,
+  16:00, 18:00 en 20:00, elk 1 portie (`08:00,1;10:00,1;12:00,1;16:00,1;18:00,1;20:00,1`), in
+  `input_text.voerautomaat_kat_schema` en als `default_schedule` in `firmware/kat.yaml`. "Mio
+  Voeren" staat uit (niet verwijderd). Of 1 Tuya-portie even groot was als 1 klik nu, is niet
+  vergeleken.

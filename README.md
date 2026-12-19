@@ -152,7 +152,7 @@ config-helper in HA zonder te flashen):
 | `current_limit` | true | true | stroomregeling van de driver aan (ITRIP = bovenkant meetbereik); `false` als de aanloopstroom boven het gekozen bereik ligt |
 | `wifi_output_power` | 17dB | 17dB | maximaal zendvermogen; stroom bij deze stand nog te meten |
 | `wifi_during_motor` | false | true | wifi aan laten tijdens het voeren (vis is al verbonden voor de vorstcheck) |
-| `default_schedule` | `07:00,2;12:30,1;18:00,2;22:30,1` | `sunrise+15,1,/3` | schema tot HA er een stuurt |
+| `default_schedule` | `08:00,1;10:00,1;12:00,1;16:00,1;18:00,1;20:00,1` | `sunrise+15,1,/3` | schema tot HA er een stuurt |
 
 Schema-formaat (HA `input_text`): `07:00,2;12:30,1` (tijd,porties), `09:00,1,/2` (elke 2 dagen),
 `09:00,1,1356` (ISO-weekdagen), `sunrise+15,1,/3` en `sunset-30,2` (zon op/onder ± minuten, max.
