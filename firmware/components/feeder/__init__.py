@@ -7,7 +7,7 @@ only maps the YAML configuration onto the C++ component.
 import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome import pins
-from esphome.components import button, deep_sleep, ota, sensor, text_sensor
+from esphome.components import button, deep_sleep, ota, sensor, switch, text_sensor
 from esphome.components.esp32 import include_builtin_idf_component
 from esphome.core import CORE
 from esphome.const import (
@@ -26,13 +26,14 @@ from esphome.const import (
 )
 
 DEPENDENCIES = ["esp32", "wifi", "api", "deep_sleep"]
-AUTO_LOAD = ["sensor", "text_sensor", "button"]
+AUTO_LOAD = ["sensor", "text_sensor", "button", "switch"]
 MULTI_CONF = False
 
 feeder_ns = cg.esphome_ns.namespace("feeder")
 FeederComponent = feeder_ns.class_("FeederComponent", cg.Component)
 FeederButton = feeder_ns.class_("FeederButton", button.Button)
 FeederButtonKind = FeederButton.enum("Kind", is_class=True)
+FeederSwitch = feeder_ns.class_("FeederSwitch", switch.Switch)
 feeder_core_ns = cg.global_ns.namespace("feeder_core")
 FeederConfig = feeder_core_ns.struct("FeederConfig")
 Gain = feeder_core_ns.enum("Gain", is_class=True)
@@ -47,6 +48,7 @@ CONF_LOCATION = "location"
 CONF_HOME_ASSISTANT = "home_assistant"
 CONF_WIFI_DURING_MOTOR = "wifi_during_motor"
 CONF_BUTTONS = "buttons"
+CONF_SWITCHES = "switches"
 CONF_PINS = "pins"
 CONF_ADC = "adc"
 CONF_DEFAULT_SCHEDULE = "default_schedule"
@@ -172,6 +174,12 @@ BUTTONS_SCHEMA = cv.Schema(
     }
 )
 
+SWITCHES_SCHEMA = cv.Schema(
+    {
+        cv.Optional("stay_awake"): switch.switch_schema(FeederSwitch, icon="mdi:coffee"),
+    }
+)
+
 SENSOR_DEFS = {
     "battery_voltage": dict(unit_of_measurement=UNIT_VOLT, accuracy_decimals=2,
                             device_class=DEVICE_CLASS_VOLTAGE, state_class=STATE_CLASS_MEASUREMENT),
@@ -272,6 +280,7 @@ CONFIG_SCHEMA = cv.Schema(
         # Keep Wi-Fi on while the motor runs: saves a reconnect when the feeder reports every feed.
         cv.Optional(CONF_WIFI_DURING_MOTOR, default=False): cv.boolean,
         cv.Optional(CONF_BUTTONS, default={}): BUTTONS_SCHEMA,
+        cv.Optional(CONF_SWITCHES, default={}): SWITCHES_SCHEMA,
         cv.Required(CONF_PINS): cv.Schema(
             {
                 **{cv.Required(k): pins.internal_gpio_output_pin_schema for k in PIN_KEYS_OUT},
@@ -396,3 +405,7 @@ async def to_code(config):
         if key in config[CONF_BUTTONS]:
             btn = await button.new_button(config[CONF_BUTTONS][key])
             cg.add(btn.set_parent(var, kind))
+    if "stay_awake" in config[CONF_SWITCHES]:
+        sw = await switch.new_switch(config[CONF_SWITCHES]["stay_awake"])
+        cg.add(sw.set_parent(var))
+        cg.add(var.set_stay_awake_switch(sw))

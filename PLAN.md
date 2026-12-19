@@ -345,7 +345,9 @@ Laatste voeding (tijdstip, porties, resultaat), teller porties (total_increasing
 batterijspanning in rust en onder last, gemiddelde en piekstroom van de motor, looptijd per portie,
 volgende geplande voeding, actief schema, toegepaste schema/config/pauze, laatste voeropdracht,
 wifi-RSSI, wekreden, heartbeat, verbonden, wektijd vorige keer, verbindtijd HA, "wakker voor"
-(reden om wakker te blijven), projectversie. Knoppen: "Ga slapen", "Meetrun".
+(reden om wakker te blijven), projectversie. Knoppen: "Ga slapen", "Meetrun". Schakelaar "Wakker
+blijven" (sinds 2.3.0): zet de helper `input_boolean.<apparaat>_wakker_blijven` aan of uit, alleen
+bereikbaar als het bord wakker is.
 
 ### 3.6 Firmware-updates (ESPHome Update Manager)
 

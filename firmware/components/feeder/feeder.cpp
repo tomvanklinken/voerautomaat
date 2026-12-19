@@ -790,8 +790,38 @@ void FeederComponent::request_sleep() {
     this->ha_action_("input_boolean.turn_off", this->ha_entity_[HA_STAY_AWAKE]);
   this->stay_flag_ = false;
   this->stay_flag_ended_ = true;
+  this->stay_switch_pending_ = false;
   this->stay_update_ = false;
   this->stay_first_boot_ = false;
+  this->publish_stay_switch_();
+}
+
+void FeederComponent::request_stay_awake() {
+  ESP_LOGI(TAG, "Stay awake requested on the device");
+  this->ha_action_("input_boolean.turn_on", this->ha_entity_[HA_STAY_AWAKE]);
+  this->sleep_requested_ = false;
+  this->stay_flag_ended_ = false;
+  if (!this->stay_flag_) {
+    this->stay_flag_ = true;
+    this->stay_flag_since_ms_ = millis();
+  }
+  this->stay_switch_pending_ = true;
+  this->publish_stay_switch_();
+}
+
+void FeederComponent::publish_stay_switch_() {
+  if (this->stay_switch_ != nullptr)
+    this->stay_switch_->publish_state(this->stay_flag_);
+}
+
+void FeederSwitch::write_state(bool state) {
+  if (this->parent_ == nullptr)
+    return;
+  if (state) {
+    this->parent_->request_stay_awake();
+  } else {
+    this->parent_->request_sleep();  // also turns the helper off
+  }
 }
 
 void FeederButton::press_action() {
@@ -977,12 +1007,15 @@ void FeederComponent::process_ha_() {
   const bool flag = this->ha_received_[HA_STAY_AWAKE] && this->ha_state_[HA_STAY_AWAKE] == "on";
   // Once expired or ended by "Ga slapen" the flag stays off for the rest of this wake, even while HA
   // still shows "on" (the turn_off action may arrive later than the next state update).
+  if (flag)
+    this->stay_switch_pending_ = false;  // the helper caught up with the device switch
   if (flag && !this->stay_flag_ && !this->sleep_requested_ && !this->stay_flag_ended_) {
     this->stay_flag_ = true;
     this->stay_flag_since_ms_ = millis();
-  } else if (!flag) {
+  } else if (!flag && !this->stay_switch_pending_) {
     this->stay_flag_ = false;
   }
+  this->publish_stay_switch_();
 
   // Firmware update announced by HA: stay awake so the Update Manager can install it.
   // Decided once per wake: every wake counts as one attempt for the announced version.
@@ -1096,6 +1129,8 @@ void FeederComponent::update_stay_reasons_() {
   if (this->stay_flag_ && now - this->stay_flag_since_ms_ >= this->stay_awake_s_ * 1000) {
     this->stay_flag_ = false;
     this->stay_flag_ended_ = true;
+    this->stay_switch_pending_ = false;
+    this->publish_stay_switch_();
     this->record_error_("wakker_blijven_verlopen");
     this->ha_action_("input_boolean.turn_off", this->ha_entity_[HA_STAY_AWAKE]);
   }

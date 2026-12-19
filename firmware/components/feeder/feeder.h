@@ -11,6 +11,7 @@
 #include "esphome/components/deep_sleep/deep_sleep_component.h"
 #include "esphome/components/ota/ota_backend.h"
 #include "esphome/components/sensor/sensor.h"
+#include "esphome/components/switch/switch.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 
 #include "esp_adc/adc_oneshot.h"
@@ -80,6 +81,18 @@ class FeederButton : public button::Button {
   void press_action() override;
   FeederComponent *parent_{nullptr};
   Kind kind_{Kind::SLEEP};
+};
+
+// "Wakker blijven" on the device page. Mirrors input_boolean.<device>_wakker_blijven: switching it
+// turns that helper on or off (the board needs "acties uitvoeren" in HA). Like the buttons, it is
+// only reachable while the board is awake and connected.
+class FeederSwitch : public switch_::Switch {
+ public:
+  void set_parent(FeederComponent *parent) { parent_ = parent; }
+
+ protected:
+  void write_state(bool state) override;
+  FeederComponent *parent_{nullptr};
 };
 
 class FeederComponent : public Component, public ota::OTAGlobalStateListener {
@@ -179,6 +192,8 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   // buttons (only reachable while the board is awake and connected)
   void request_sleep();
   void request_calibration();
+  void request_stay_awake();
+  void set_stay_awake_switch(FeederSwitch *sw) { this->stay_switch_ = sw; }
 
  protected:
   // hardware
@@ -347,6 +362,10 @@ class FeederComponent : public Component, public ota::OTAGlobalStateListener {
   bool ota_running_{false};
   bool report_sent_{false};
   bool stay_flag_ended_{false};
+  // Switched on from the device page, the helper not yet seen "on": keep the flag until it is.
+  bool stay_switch_pending_{false};
+  FeederSwitch *stay_switch_{nullptr};
+  void publish_stay_switch_();
   bool update_decided_{false};
   uint32_t awake_since_ms_{0};
   uint32_t stay_flag_since_ms_{0};
