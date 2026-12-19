@@ -162,7 +162,7 @@ Schema-formaat (HA `input_text`): `07:00,2;12:30,1` (tijd,porties), `09:00,1,/2`
 
 Stappen voor Tom; niets hiervan is al gedaan.
 
-1. FortiGate: DHCP-reservering voor het bord (vis: MAC 84:c7:bb:2d:ae:74) en een policy HA → IoT
+1. FortiGate: DHCP-reservering voor het bord (vis: MAC 84:c7:bb:27:9b:fc, sinds de bordwissel van 19-12, zie V38 in docs/bringup-log-vis.md) en een policy HA → IoT
    TCP 6053 (API) en 3232 (OTA). Het bord belt HA zelf op TCP 6054 (`common/ha_dial.yaml`); HA zit
    op hetzelfde VLAN, dus daar is geen regel voor nodig. Het IP van de reservering staat ook vast in
    de firmware (`static_ip`), zie `docs/boot-time.md`.
