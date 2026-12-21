@@ -51,6 +51,7 @@ static constexpr uint32_t SNTP_TIMEOUT_MS = 15000;
 static constexpr uint32_t FLUSH_MS = 150;
 static constexpr uint32_t CALIBRATION_RUN_MS = 20000;
 static constexpr uint32_t BUTTON_PRESS_MS = 50;  // debounce for a press while awake
+static constexpr uint32_t DRIVER_WAKE_MS = 1;    // brake before the first portion: > tWAKE + one PWM period
 
 // ---------------------------------------------------------------------------------------------
 // Hardware
@@ -543,8 +544,13 @@ void FeederComponent::start_feeding_(uint32_t portions, const char *source) {
   this->power_aux_(true);
   this->sensor_power_(true);
   this->vbat_rest_mv_ = this->read_vbat_rest_mv_();  // rest and load from the same moment
-  // nFAULT once before the first motor command: low here is the driver still powering up, not an
-  // overcurrent (diagnostics only, V30).
+  // Wake the driver from auto-sleep before the first motor command (V39): nFAULT was read once low
+  // a few µs after the first IN edge, while the driver was still waking (tWAKE <= 250 µs). Brake
+  // with the motor standing still draws no current; the motor loop then starts from an awake driver.
+  this->motor_drive_(Drive::BRAKE, 0);
+  delay(DRIVER_WAKE_MS);
+  // nFAULT once before the first motor command: low here is the driver still powering up or
+  // waking, not an overcurrent (diagnostics only, V30).
   this->fault_log_ = FaultLog();
   this->fault_log_valid_ = true;
   this->portion_index_ = 1;
